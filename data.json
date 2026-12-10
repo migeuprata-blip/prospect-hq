@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-10T17:45:00-05:00",
+  "updated": "2026-12-10T18:06:00-05:00",
   "jobs": [
     {"d":"2026-11-30","s":"08:30","e":"10:00","who":"Stephanie B","town":"Milton","price":150,"rec":true},
     {"d":"2026-11-30","s":"10:30","e":"12:30","who":"Jessye A","town":"Newton","price":200,"rec":true},
@@ -25,6 +25,8 @@
     {"d":"2027-01-25","s":"10:30","e":"12:30","who":"Jessye A","town":"Newton","price":200,"rec":true},
     {"d":"2027-01-29","s":"10:00","e":"12:00","who":"Nicole S","town":"Boxborough","price":150,"rec":true}
   ],
-  "alerts": [],
+  "alerts": [
+    {"id":"lead-1a261c2073633c14","kind":"lead","title":"Lead reply waiting: Dianne, Ayer","detail":"Draft email ready. Reply 'send' in the Claude app or send it from Gmail","time":"2026-12-10T16:02:27-05:00"}
+  ],
   "agents": {}
 }
