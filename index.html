@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Prospect Cleaning HQ</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600;700&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
 /* VOICE ambient wallboard read from across a bedroom: big, calm, glanceable
    IDEA a little 3D model town of the business, like a toy diorama
@@ -26,7 +26,7 @@ button{font:inherit;color:inherit}
 .scene{position:relative;border-radius:18px;overflow:hidden;background:#173a52}
 .scene svg{position:absolute;top:0;left:0;width:100%;height:100%}
 .clock{display:flex;align-items:baseline;gap:1vw}
-.clock b{font:700 clamp(44px,4.6vw,120px)/1 "Pixelify Sans",monospace}
+.clock b{font:800 clamp(44px,4.6vw,120px)/1 Outfit,system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .clock span{font-size:1.35em;font-weight:600;line-height:1.15}
 .clock span small{display:block;color:var(--mute);font-weight:500;font-size:.7em}
 .car-card{width:min(34vw,700px);background:rgba(6,24,24,.86);border:2px solid var(--line);border-radius:16px;padding:1.1vh 1.1vw}
@@ -88,7 +88,7 @@ button{font:inherit;color:inherit}
 .sub{color:var(--aqua);font-weight:700;margin:.4vh 0 .8vh}
 .tl{display:flex;flex-direction:column;gap:.9vh}
 .tj{display:grid;grid-template-columns:5.4em 1fr auto;gap:.2em 1em;align-items:center;background:var(--panel2);border-radius:14px;padding:.9vh 1vw;border:2px solid transparent}
-.tj .t{font:700 1.35em "Pixelify Sans",monospace;white-space:nowrap}
+.tj .t{font:800 1.35em Outfit,system-ui,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .tj .w{font-weight:700;font-size:1.2em}
 .tj .m{grid-column:2/3;color:var(--mute);font-size:.9em}
 .tj .s{font-weight:700;white-space:nowrap;font-size:.9em}
@@ -116,7 +116,7 @@ button{font:inherit;color:inherit}
 .md .nm{clear:both;margin-top:.3vh;font-size:.95em;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .recap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.8vw}
 .big{background:var(--panel2);border-radius:14px;padding:1.2vh 1vw}
-.big b{display:block;font:700 clamp(28px,2.8vw,72px)/1 "Pixelify Sans",monospace;white-space:nowrap}
+.big b{display:block;font:800 clamp(28px,2.8vw,72px)/1 Outfit,system-ui,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .big span{color:var(--mute)}
 .rline{margin-top:1.4vh;font-size:1.1em;line-height:1.45}
 .rline b{color:var(--aqua)}
@@ -133,7 +133,7 @@ button{font:inherit;color:inherit}
 .wxtop{display:flex;align-items:center;gap:.8em}
 .wxtop{flex-direction:column;align-items:flex-start;gap:.2em}
 .wxtop .tp{display:flex;align-items:center;gap:.3em}
-.wxtop b{font:700 clamp(30px,2.6vw,66px)/1 "Pixelify Sans",monospace}
+.wxtop b{font:800 clamp(30px,2.6vw,66px)/1 Outfit,system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .wxtop .c{font-size:1.1em;font-weight:600}
 .wxtop .c span{display:block;color:var(--mute);font-weight:400;font-size:.85em}
 .wxd{flex:1;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));text-align:center;gap:.2vw}
@@ -141,7 +141,7 @@ button{font:inherit;color:inherit}
 .wxd .dn{font-weight:700;font-size:.85em}
 .wxd .hi{font-weight:700}.wxd .lo{color:var(--mute);font-size:.85em}
 .nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6vw}
-.n b{display:block;font:700 clamp(20px,1.75vw,46px)/1.05 "Pixelify Sans",monospace;white-space:nowrap}
+.n b{display:block;font:800 clamp(20px,1.75vw,46px)/1.05 Outfit,system-ui,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .n span{color:var(--mute);font-size:.85em}
 .crew{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8vw;align-items:start}
 .ag{display:flex;align-items:flex-start;gap:.5em;font-size:.9em}
@@ -151,7 +151,7 @@ button{font:inherit;color:inherit}
 .ag i.wait{background:var(--coral);box-shadow:0 0 0 5px rgba(255,122,89,.25)}
 .ag b{white-space:nowrap}
 .ag span{color:var(--mute);font-size:.85em}
-.card h3{margin:0 0 .6vh;font-size:1em;color:var(--aqua);font-weight:700}
+.card h3{font-family:"Pixelify Sans",Outfit,sans-serif;margin:0 0 .6vh;font-size:1em;color:var(--aqua);font-weight:700}
 @media (max-width:900px){body{overflow:auto}.app{height:auto;grid-template-rows:auto}.scene{height:60vw;min-height:280px}.low{grid-template-columns:1fr}.head{grid-template-columns:1fr}.car-card{width:auto}.clock b{font-size:40px}.wk,.mo{grid-template-columns:repeat(2,minmax(0,1fr))}.recap{grid-template-columns:1fr 1fr}}
 </style>
   <div class="side">
@@ -161,6 +161,6 @@ button{font:inherit;color:inherit}
   </div>
 </section>
 </div>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
