@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prospect Cleaning HQ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0c2424;--panel:#123232;--line:#1f4a48;--ink:#eef7f4;--mute:#9fc0ba;--aqua:#7fe0d0;--sun:#ffcf4a;--coral:#ff7a59;--car:#3f8f5e}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:clamp(14px,1.05vw,24px)/1.35 Outfit,system-ui,sans-serif;overflow:hidden}
+.px{font-family:"Pixelify Sans",Outfit,monospace}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.app{height:100%;display:grid;grid-template-rows:48fr 44fr auto;gap:1.1vh;padding:1.4vh 1.6vw}
+.scene{position:relative;border-radius:14px;overflow:hidden;background:#173a52}
+.scene svg{position:absolute;inset:0;width:100%;height:100%}
+.clock{position:absolute;left:1.6vw;top:1.6vh;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+.clock b{display:block;font-size:clamp(40px,5.2vw,120px);line-height:.95;font-weight:700}
+.clock span{font-size:1.15em;color:#fff;opacity:.92}
+.status{position:absolute;right:1.4vw;top:1.6vh;width:min(30vw,560px);background:rgba(8,26,26,.82);border:2px solid var(--line);border-radius:12px;padding:1vh 1vw}
+.status .k{font-size:.85em;color:var(--mute)}
+.status h2{margin:.15em 0 .2em;font-size:1.45em;line-height:1.1}
+.status p{margin:0;color:var(--mute)}
+.bar{height:10px;border-radius:5px;background:#0a1d1d;margin-top:.8vh;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--aqua);width:0;transition:width 1s linear}
+.pill{display:inline-block;padding:.1em .6em;border-radius:99px;font-weight:600;font-size:.8em;background:var(--aqua);color:#08201f}
+.pill.drive{background:var(--sun)}.pill.home{background:#cfe3df}
+.grid{display:grid;grid-template-columns:1.15fr 1.35fr 1fr 1fr;gap:1.2vw}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:1.4vh 1.1vw;display:flex;flex-direction:column;overflow:hidden}
+.card h3{margin:0 0 .8vh;font:600 1.15em "Pixelify Sans",Outfit,sans-serif;color:var(--aqua)}
+.job{display:grid;grid-template-columns:auto 1fr auto;gap:.2em .8em;padding:.75vh 0;border-top:1px solid var(--line);align-items:center}
+.job:first-of-type{border-top:0}
+.job .t{font:600 1.15em "Pixelify Sans",monospace;white-space:nowrap}
+.job .who{font-weight:600}
+.job small{grid-column:2/4;color:var(--mute);font-size:.85em}
+.job .st{font-size:.78em;color:var(--mute);white-space:nowrap}
+.job.done{opacity:.5}.job.now .t,.job.now .st{color:var(--aqua)}
+.job.now{background:rgba(127,224,208,.08);margin:0 -.6vw;padding-left:.6vw;padding-right:.6vw;border-radius:8px}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.4vw;flex:1}
+.day{background:#0e2a2a;border-radius:8px;padding:.6vh .4vw;font-size:.78em;display:flex;flex-direction:column;gap:.3vh}
+.day b{font:600 1.15em "Pixelify Sans",monospace}
+.day.today{outline:2px solid var(--aqua)}
+.day .e{background:#1b4544;border-radius:4px;padding:.15em .3em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.day .off{color:var(--mute)}
+.nums{display:grid;grid-template-columns:1fr 1fr;gap:1.2vh .8vw}
+.num b{display:block;font:700 clamp(22px,2.3vw,54px)/1 "Pixelify Sans",monospace;white-space:nowrap}
+.num span{color:var(--mute);font-size:.85em}
+.num .up{color:var(--aqua);font-size:.8em;white-space:nowrap}
+.wx{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.3vw;text-align:center;flex:1;align-items:center}
+.wx svg{width:100%;max-width:70px;height:auto}
+.wx b{display:block;font:600 1.05em "Pixelify Sans",monospace}
+.wx .hi{font-weight:600}.wx .lo{color:var(--mute)}
+.wxnow{display:flex;align-items:baseline;gap:.6em;margin-bottom:.6vh}
+.wxnow b{font:700 clamp(26px,2.6vw,60px)/1 "Pixelify Sans",monospace}
+.wxnow span{color:var(--mute)}
+.sample{color:var(--mute);font-size:.72em;margin-top:auto;padding-top:.6vh}
+.feed{display:flex;align-items:center;gap:1vw;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:.9vh 1.1vw;min-height:5.2vh}
+.feed .lbl{font:600 1em "Pixelify Sans",monospace;color:var(--sun);white-space:nowrap}
+.feed #feedTxt{transition:opacity .5s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.feed .ft{color:var(--mute);margin-right:.6em;white-space:nowrap}
+.feed .dots{color:var(--mute);font-size:.8em;white-space:nowrap}
+@keyframes rise{0%{transform:translateY(0) scale(.6);opacity:0}20%{opacity:1}100%{transform:translateY(-70px) scale(1.15);opacity:0}}
+.bub{animation:rise 2.6s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes bob{50%{transform:translateY(-4px)}}
+.bob{animation:bob 1.4s ease-in-out infinite}
+#car{transition:transform 1s linear}
+@media (max-width:900px){body{overflow:auto}.app{height:auto;grid-template-rows:auto}.scene{height:56vw;min-height:260px}.grid{grid-template-columns:1fr}.status{width:auto;left:16px;right:16px;top:auto;bottom:12px}.clock b{font-size:44px}.feed #feedTxt{white-space:normal}}
+</style>
+</head>
+<body>
+<div class="app">
+<section class="scene" id="scene">
+  <svg id="town" viewBox="0 0 1600 520" preserveAspectRatio="xMidYMax slice" aria-label="Town map with the company car"></svg>
+  <div class="clock px"><b id="time">--:--</b><span id="date"></span></div>
+  <div class="status" aria-live="polite">
+    <div class="k px">2015 Subaru Forester</div>
+    <h2 id="stTitle">At HQ</h2>
+    <p id="stSub"></p>
+    <div class="bar"><i id="stBar"></i></div>
+  </div>
+</section>
+<section class="grid">
+  <div class="card"><h3>Today's cleanings</h3><div id="jobs"></div></div>
+  <div class="card"><h3>This week</h3><div class="week" id="week"></div></div>
+  <div class="card"><h3>This week's numbers</h3><div class="nums" id="nums"></div><div class="sample">Sample numbers until ZenMaid is connected</div></div>
+  <div class="card"><h3>Boxborough weather</h3><div class="wxnow" id="wxnow"></div><div class="wx" id="wx"></div><div class="sample">Sample forecast</div></div>
+</section>
+<section class="feed"><span class="lbl">Automations</span><div id="feedTxt"></div><span class="dots" id="feedN"></span></section>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
