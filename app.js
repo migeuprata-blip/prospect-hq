@@ -1,162 +1,282 @@
 {
-/* ===== Data: sample now, replaced by ZenMaid / Zapier updates later ===== */
-const DATA={
-  jobs:[
-    {start:"9:00",end:"11:30",client:"Hartwell home",town:"Acton",detail:"3 bd / 2 ba · deep clean",crew:"Crew A",house:0},
-    {start:"12:30",end:"15:00",client:"Chen home",town:"Stow",detail:"4 bd / 2.5 ba · biweekly",crew:"Crew A",house:1},
-    {start:"15:30",end:"17:30",client:"Morales home",town:"Littleton",detail:"2 bd / 1 ba · move-out",crew:"Crew A",house:2}
-  ],
-  week:{1:["9:00 Patel","1:00 Rivera"],2:["10:00 O'Neil"],3:["9:00 Brooks","12:30 Kim","3:30 Duffy"],5:["9:30 Grant","1:00 Lowell"],6:["10:00 Sato"]},
-  stats:[
-    {v:"11",l:"Cleanings done",d:"+2 vs last week"},
-    {v:"$2,140",l:"Revenue booked",d:"+12%"},
-    {v:"6",l:"New leads",d:"2 waiting on you"},
-    {v:"4.9★",l:"Google rating",d:"38 reviews"}
-  ],
-  weather:[
-    {t:"snow",hi:31,lo:19},{t:"cloud",hi:35,lo:24},{t:"sun",hi:38,lo:22},{t:"partly",hi:41,lo:29},{t:"rain",hi:44,lo:33}
-  ],
-  wxNow:{temp:29,text:"Light snow"},
-  feed:[
-    ["7:42","Lead scout: new website lead from Acton, 3 bd / 2 ba. Suggested $185, waiting for your OK"],
-    ["7:43","Text alert sent to your phone for the Acton lead"],
-    ["8:10","Schedule keeper: ZenMaid synced, 3 cleanings today"],
-    ["6:00","Morning brief ready: 3 jobs, light snow, leave 10 min early"],
-    ["Yesterday","Post bot: Instagram reel drafted, waiting for approval"]
-  ]
-};
-const HQX=250, HOUSES=[620,980,1360];
-
-const $=id=>document.getElementById(id);
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const toMin=s=>{let [h,m]=s.split(":").map(Number);if(h<7)h+=12;return h*60+m};
-const fmt=m=>{let h=Math.floor(m/60),mm=String(Math.floor(m%60)).padStart(2,"0");const ap=h>=12?"pm":"am";h=h%12||12;return h+":"+mm+" "+ap};
+/* Prospect Cleaning HQ: TV display. Data: data.json (schedule from ZenMaid, alerts), weather from Open-Meteo. */
+const LAT=42.49, LON=-71.52, HQX=210, BASE=430;
+let DATA={updated:"",jobs:[],alerts:[],agents:{}};
+let WX=null;
 const DEMO=location.hash==="#demo";
 const t0=Date.now();
-function nowMin(){
-  if(DEMO){return 330+((Date.now()-t0)/1000*6.75)%(19*60-330)}
-  const d=new Date();return d.getHours()*60+d.getMinutes()+d.getSeconds()/60;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>(n<10?"0":"")+n;
+const key=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const LDAYS=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+const money=n=>"$"+Math.round(n).toLocaleString("en-US");
+const hm=s=>{const p=s.split(":");return +p[0]*60+ +p[1]};
+function t12(min,ap){let h=Math.floor(min/60),m=Math.floor(min%60);const a=h>=12?"PM":"AM";h=h%12||12;return h+":"+pad(m)+(ap===false?"":" "+a)}
+function first(who){return String(who||"").split(" ")[0]}
+
+/* ---------- time (real or demo) ---------- */
+let demoDay=null;
+function now(){
+  if(!DEMO)return new Date();
+  if(!demoDay){const n=new Date();const ks=DATA.jobs.map(j=>j.d).filter(d=>d>=key(n)).sort();const k=ks[0]||key(n);const p=k.split("-");demoDay=new Date(+p[0],+p[1]-1,+p[2])}
+  const mins=360+((Date.now()-t0)/1000*7)%(13*60);
+  return new Date(demoDay.getTime()+mins*60000);
 }
+const minsOf=d=>d.getHours()*60+d.getMinutes()+d.getSeconds()/60;
+function jobsOn(k){return DATA.jobs.filter(j=>j.d===k).sort((a,b)=>hm(a.s)-hm(b.s))}
+function mondayOf(d){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x}
+function addDays(d,n){const x=new Date(d.getTime());x.setDate(x.getDate()+n);return x}
+function jobEnd(j){const p=j.d.split("-");return new Date(+p[0],+p[1]-1,+p[2],0,hm(j.e))}
+function weekJobs(mon){const ks=[];for(let i=0;i<6;i++)ks.push(key(addDays(mon,i)));return DATA.jobs.filter(j=>ks.indexOf(j.d)>=0)}
+function sum(a){return a.reduce((s,j)=>s+(+j.price||0),0)}
 
-/* ===== Timeline of the car ===== */
-const jobs=DATA.jobs.map(j=>Object.assign({},j,{s:toMin(j.start),e:toMin(j.end),x:HOUSES[j.house]}));
-const tl=[];let px=HQX,pt=0;
-jobs.forEach((j,i)=>{
-  const ds=j.s-30;
-  tl.push({a:pt,b:ds,x0:px,x1:px,k:i?"wait":"home",j:i?jobs[i-1]:null});
-  tl.push({a:ds,b:j.s,x0:px,x1:j.x,k:"drive",j:j});
-  tl.push({a:j.s,b:j.e,x0:j.x,x1:j.x,k:"clean",j:j});
-  px=j.x;pt=j.e;
-});
-const last=jobs[jobs.length-1];
-if(last){tl.push({a:pt,b:pt+30,x0:px,x1:HQX,k:"back",j:last});tl.push({a:pt+30,b:1440,x0:HQX,x1:HQX,k:"home",j:null})}
-const state=m=>tl.find(s=>m>=s.a&&m<s.b)||{a:0,b:1440,x0:HQX,x1:HQX,k:"home"};
+/* ---------- today's route ---------- */
+let today=[], tl=[], todayKey="";
+function buildRoute(n){
+  todayKey=key(n);today=jobsOn(todayKey);
+  const c=today.length, xs=c===1?[980]:today.map((_,i)=>620+i*(840/Math.max(1,c-1)));
+  today.forEach((j,i)=>{j.x=xs[i];j.sm=hm(j.s);j.em=hm(j.e)});
+  tl=[];let px=HQX,pt=0;
+  today.forEach((j,i)=>{
+    const gap=i?j.sm-pt:999, ds=j.sm-Math.min(30,Math.max(0,gap));
+    tl.push({a:pt,b:ds,x0:px,x1:px,k:i?"wait":"home0",j:j});
+    tl.push({a:ds,b:j.sm,x0:px,x1:j.x,k:"drive",j:j});
+    tl.push({a:j.sm,b:j.em,x0:j.x,x1:j.x,k:"clean",j:j});
+    px=j.x;pt=j.em;
+  });
+  if(c){tl.push({a:pt,b:pt+30,x0:px,x1:HQX,k:"back"});tl.push({a:pt+30,b:1441,x0:HQX,x1:HQX,k:"home1"})}
+}
+function state(m){for(let i=0;i<tl.length;i++){if(m>=tl[i].a&&m<tl[i].b)return tl[i]}return{a:0,b:1441,x0:HQX,x1:HQX,k:"none"}}
 
-/* ===== Scene ===== */
+/* ---------- scene ---------- */
 function sky(h){
-  if(h<6.5||h>=18.5)return["#0b1636","#1d2d5a",true];
-  if(h<8)return["#f6a37a","#ffd9a0",false];
-  if(h>=16.3)return["#4a3a7a","#f08a6a",false];
-  return["#5fb6ea","#bfe6f7",false];
+  if(h<6.4||h>=17.2)return["#0a1433","#22305e",1];
+  if(h<7.6)return["#f3a27c","#ffd8a3",0];
+  if(h>=15.8)return["#4b3b7c","#f2906c",0];
+  return["#62b8ec","#c4e8f8",0];
 }
-function house(x,w,h,body,roof,lit,label){
-  const y=430-h;let g=`<g><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${body}"/>`+
-  `<rect x="${x+w*.72}" y="${y}" width="${w*.28}" height="${h}" fill="#000" opacity=".16"/>`+
-  `<polygon points="${x-14},${y} ${x+w/2},${y-h*.55} ${x+w+14},${y}" fill="${roof}"/>`+
-  `<polygon points="${x+w/2},${y-h*.55} ${x+w+14},${y} ${x+w/2},${y}" fill="#000" opacity=".18"/>`+
-  `<rect x="${x+w*.42}" y="${430-h*.42}" width="${w*.18}" height="${h*.42}" fill="#5a3a2a"/>`;
-  [[.12,.28],[.66,.28]].forEach(([a,b])=>g+=`<rect x="${x+w*a}" y="${y+h*b}" width="${w*.2}" height="${h*.2}" fill="${lit?"#ffd77a":"#cfeaf5"}" stroke="#fff" stroke-width="3"/>`);
-  if(label)g+=`<text x="${x+w/2}" y="${y-h*.55-14}" text-anchor="middle" class="px" font-size="22" fill="#fff" style="paint-order:stroke;stroke:#0c2424;stroke-width:5px">${esc(label)}</text>`;
-  return g+"</g>";
+const PAL=[["#f6d3ae","#d9ae85","#9a4f3c","#743828"],["#c3d9f2","#97b4d6","#3f5384","#2c3c63"],["#f4e3a3","#d3bf78","#6d5a3c","#4e4029"],["#d8efd0","#aacfa0","#4c6e4a","#344f33"],["#f2c6d4","#cf9db0","#7a4058","#58293e"]];
+function house(x,w,h,c,lit){
+  const y=BASE-h,dx=46,dy=-26,rh=h*.62;
+  let g=`<ellipse cx="${x+w/2+20}" cy="${BASE+4}" rx="${w*.7}" ry="10" fill="#000" opacity=".18"/>`;
+  g+=`<polygon points="${x+w},${y} ${x+w+dx},${y+dy} ${x+w+dx},${BASE+dy} ${x+w},${BASE}" fill="${c[1]}"/>`;
+  g+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c[0]}"/>`;
+  g+=`<polygon points="${x+w/2},${y-rh} ${x+w/2+dx},${y-rh+dy} ${x+w+14+dx},${y+dy} ${x+w+14},${y}" fill="${c[3]}"/>`;
+  g+=`<polygon points="${x-14},${y} ${x+w/2},${y-rh} ${x+w+14},${y}" fill="${c[2]}"/>`;
+  g+=`<rect x="${x-14}" y="${y-2}" width="${w+28}" height="6" fill="#000" opacity=".18"/>`;
+  g+=`<rect x="${x+w*.4}" y="${BASE-h*.46}" width="${w*.2}" height="${h*.46}" rx="3" fill="#6a4630"/><circle cx="${x+w*.56}" cy="${BASE-h*.22}" r="3" fill="#f4d27a"/>`;
+  [[.1],[.68]].forEach(a=>{g+=`<rect x="${x+w*a[0]}" y="${y+h*.24}" width="${w*.22}" height="${h*.26}" fill="${lit?"#ffd77a":"#d5eef8"}" stroke="#fff" stroke-width="4"/><line x1="${x+w*a[0]+w*.11}" y1="${y+h*.24}" x2="${x+w*a[0]+w*.11}" y2="${y+h*.5}" stroke="#fff" stroke-width="3"/>`});
+  g+=`<polygon points="${x+w+dx*.3},${y+h*.3+dy*.3} ${x+w+dx*.75},${y+h*.3+dy*.75} ${x+w+dx*.75},${y+h*.52+dy*.75} ${x+w+dx*.3},${y+h*.52+dy*.3}" fill="${lit?"#e8bd5c":"#a9c6d3"}"/>`;
+  return g;
 }
-function tree(x,s){return`<rect x="${x-5}" y="${430-30*s}" width="10" height="${30*s}" fill="#4a3324"/><polygon points="${x-28*s},${432-28*s} ${x},${430-110*s} ${x+28*s},${432-28*s}" fill="#24664a"/><polygon points="${x},${430-110*s} ${x+28*s},${432-28*s} ${x},${432-28*s}" fill="#000" opacity=".15"/>`}
-const car=`<g id="car"><g id="carIn"><ellipse cx="0" cy="474" rx="70" ry="7" fill="#000" opacity=".3"/>
-<rect x="-66" y="420" width="132" height="44" rx="10" fill="#3f8f5e"/>
-<path d="M-46 420 L-36 384 H34 L52 420 Z" fill="#3f8f5e"/>
-<path d="M-38 418 L-30 390 H-4 V418 Z M4 418 V390 H30 L44 418 Z" fill="#cfeaf5"/>
-<rect x="-46" y="378" width="84" height="6" rx="3" fill="#2b2b2b"/>
-<rect x="-66" y="440" width="132" height="8" fill="#000" opacity=".18"/>
-<rect x="58" y="430" width="10" height="8" fill="#ffe08a"/>
-<circle cx="-38" cy="466" r="15" fill="#1d1d1d"/><circle cx="-38" cy="466" r="6" fill="#999"/>
-<circle cx="40" cy="466" r="15" fill="#1d1d1d"/><circle cx="40" cy="466" r="6" fill="#999"/>
+function tree(x,s,night){const g1=night?"#1d4a3b":"#2f7d57",g2=night?"#143528":"#215c40";
+  return`<ellipse cx="${x+10}" cy="${BASE+2}" rx="${30*s}" ry="7" fill="#000" opacity=".18"/><rect x="${x-6*s}" y="${BASE-34*s}" width="${12*s}" height="${34*s}" fill="#5a3b26"/><polygon points="${x-36*s},${BASE-26*s} ${x},${BASE-140*s} ${x+36*s},${BASE-26*s}" fill="${g1}"/><polygon points="${x},${BASE-140*s} ${x+36*s},${BASE-26*s} ${x},${BASE-26*s}" fill="${g2}"/>`}
+function badge(x,y,t1,t2,on){
+  const w=Math.max(t1.length,t2.length)*13+40;
+  return`<g><rect x="${x-w/2}" y="${y-58}" width="${w}" height="58" rx="12" fill="${on?"#6fe3cf":"#0b2222"}" opacity=".94"/><polygon points="${x-9},${y} ${x+9},${y} ${x},${y+11}" fill="${on?"#6fe3cf":"#0b2222"}" opacity=".94"/><text x="${x}" y="${y-31}" text-anchor="middle" font-family="Outfit,sans-serif" font-weight="700" font-size="25" fill="${on?"#082020":"#fff"}">${esc(t1)}</text><text x="${x}" y="${y-9}" text-anchor="middle" font-family="Outfit,sans-serif" font-size="19" fill="${on?"#0b3a33":"#a9cbc4"}">${esc(t2)}</text></g>`}
+const CAR=`<g id="car"><g id="carTag"><rect x="-40" y="338" width="80" height="34" rx="9" fill="#f4f6f8" stroke="#16303a" stroke-width="3"/><text x="0" y="363" text-anchor="middle" font-family="'Pixelify Sans',monospace" font-weight="700" font-size="24" fill="#16303a">W64</text><polygon points="-7,372 7,372 0,382" fill="#16303a"/></g>
+<g id="carIn"><ellipse cx="4" cy="537" rx="122" ry="11" fill="#000" opacity=".32"/>
+<polygon points="-58,404 60,404 74,392 -44,392" fill="#dfe6ec"/>
+<rect x="-50" y="396" width="106" height="6" rx="3" fill="#3a4148"/>
+<path d="M-110 514 L-110 470 Q-108 457 -95 454 L-76 452 L-58 404 L60 404 Q68 404 74 412 L95 452 Q108 456 110 470 L110 514 Z" fill="#f6f8fa" stroke="#bcc6cf" stroke-width="2"/>
+<polygon points="110,470 122,462 122,506 110,514" fill="#d5dde4"/>
+<rect x="-110" y="492" width="220" height="22" fill="#dde3e9"/>
+<path d="M-68 448 L-53 412 L-7 412 L-7 448 Z M2 448 L2 412 L52 412 Q58 412 62 418 L81 448 Z" fill="#253848"/>
+<path d="M-56 418 L-48 414 L-30 414 L-40 440 Z M8 416 L30 416 L20 440 L8 440 Z" fill="#fff" opacity=".18"/>
+<rect x="-7" y="406" width="9" height="46" fill="#2b2f33"/>
+<line x1="-3" y1="452" x2="-3" y2="506" stroke="#c4cdd5" stroke-width="2"/><line x1="58" y1="452" x2="62" y2="500" stroke="#c4cdd5" stroke-width="2"/>
+<rect x="-30" y="462" width="14" height="4" rx="2" fill="#9aa5ae"/><rect x="30" y="462" width="14" height="4" rx="2" fill="#9aa5ae"/>
+<text x="28" y="488" text-anchor="middle" font-family="'Pixelify Sans',monospace" font-size="15" fill="#8a96a0">W64</text>
+<rect x="98" y="478" width="16" height="24" rx="4" fill="#3a4148"/><rect x="-114" y="478" width="14" height="24" rx="4" fill="#3a4148"/>
+<polygon points="96,460 112,462 112,474 94,470" fill="#ffe9a8"/><rect x="-112" y="458" width="7" height="16" fill="#e04a3a"/>
+<path d="M-98 514 A32 32 0 0 1 -34 514 Z M34 514 A32 32 0 0 1 98 514 Z" fill="#2b3036"/>
+<circle cx="-66" cy="514" r="24" fill="#191b1d"/><circle cx="-66" cy="514" r="11" fill="#a3acb4"/>
+<circle cx="66" cy="514" r="24" fill="#191b1d"/><circle cx="66" cy="514" r="11" fill="#a3acb4"/>
 </g></g>`;
-let lastSkyKey="";
-function drawScene(m){
-  const h=m/60,sk=sky(h),s1=sk[0],s2=sk[1],night=sk[2],key=s1+Math.floor(m/30);
-  if(key===lastSkyKey)return;lastSkyKey=key;
-  const sunX=200+(h-6)/13*1200,sunY=60+Math.abs(h-12.5)*22;
-  let g=`<defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s1}"/><stop offset="1" stop-color="${s2}"/></linearGradient></defs>
-  <rect width="1600" height="520" fill="url(#sk)"/>
-  <circle cx="${night?1300:sunX}" cy="${night?90:sunY}" r="${night?34:46}" fill="${night?"#f4f1d8":"#ffcf4a"}"/>
-  <path d="M0 360 Q200 280 420 340 T860 330 T1300 320 T1600 340 V430 H0Z" fill="${night?"#173a3a":"#7cc39a"}" opacity=".75"/>
-  <path d="M0 400 Q300 350 640 390 T1600 380 V430 H0Z" fill="${night?"#1e4a40":"#5fae7e"}"/>`;
-  [40,470,800,1180,1530].forEach((x,i)=>g+=tree(x,.8+(i%2)*.35));
-  g+=house(120,250,150,"#f4f6f2","#2f7d6d",night,"Prospect HQ");
-  g+=`<rect x="180" y="300" width="130" height="34" rx="4" fill="#0c2424"/><text x="245" y="324" text-anchor="middle" class="px" font-size="18" fill="#7fe0d0">CLEANING</text>`;
-  const cols=[["#f2c9a0","#8a4b3a"],["#bcd4ef","#3e4f7a"],["#f5e3a1","#7a5a3a"]];
-  HOUSES.forEach((x,i)=>{const j=jobs.find(q=>q.house===i);g+=house(x-110,190,120,cols[i][0],cols[i][1],night,j?j.town:"")});
-  g+=`<rect y="430" width="1600" height="90" fill="#3a4448"/><rect y="430" width="1600" height="6" fill="#596569"/>`;
-  for(let x=20;x<1600;x+=90)g+=`<rect x="${x}" y="478" width="46" height="5" fill="#e9e3c9" opacity=".7"/>`;
-  g+=`<g class="bob"><rect x="70" y="392" width="16" height="22" fill="#ff7a59"/><rect x="72" y="378" width="12" height="12" fill="#f2c9a0"/><rect x="88" y="396" width="16" height="11" fill="#fff"/></g>
-  <text x="86" y="370" text-anchor="middle" class="px" font-size="15" fill="#fff" style="paint-order:stroke;stroke:#0c2424;stroke-width:4px">lead scout</text>
-  <g class="bob" style="animation-delay:.7s"><rect x="395" y="392" width="16" height="22" fill="#7fe0d0"/><rect x="397" y="378" width="12" height="12" fill="#c99a78"/><rect x="413" y="388" width="14" height="18" fill="#ffcf4a"/></g>
-  <text x="408" y="370" text-anchor="middle" class="px" font-size="15" fill="#fff" style="paint-order:stroke;stroke:#0c2424;stroke-width:4px">post bot</text>
-  <g id="bubbles"></g>${car}`;
+function agents(){
+  return`<g id="mailbox"><rect x="452" y="388" width="8" height="46" fill="#5a3b26"/><rect x="436" y="368" width="42" height="26" rx="10" fill="#3b6fb6"/><rect x="474" y="358" width="5" height="16" fill="#ff7a59"/></g>
+<g id="scout"><g class="bob"><rect x="-10" y="386" width="20" height="30" rx="5" fill="#ff7a59"/><circle cx="0" cy="374" r="11" fill="#f2c9a0"/><rect x="-11" y="360" width="22" height="7" rx="3" fill="#2c3c63"/><rect x="10" y="392" width="18" height="12" fill="#fff" stroke="#2a1610" stroke-width="1.5"/><rect x="-9" y="416" width="7" height="16" fill="#2c3c63"/><rect x="2" y="416" width="7" height="16" fill="#2c3c63"/></g><g id="scoutBub"></g></g>
+<g id="bot"><g class="bob2"><rect x="38" y="378" width="36" height="34" rx="8" fill="#8b7bff"/><rect x="44" y="386" width="24" height="12" rx="4" fill="#0b2222"/><circle cx="51" cy="392" r="3" fill="#6fe3cf"/><circle cx="61" cy="392" r="3" fill="#6fe3cf"/><rect x="54" y="366" width="4" height="12" fill="#8b7bff"/><circle cx="56" cy="364" r="5" fill="#ffd257"/><rect x="74" y="388" width="22" height="16" rx="3" fill="#2a2f35"/><circle cx="85" cy="396" r="5" fill="#9fd5ff"/><rect x="44" y="412" width="8" height="18" fill="#5b4fc0"/><rect x="60" y="412" width="8" height="18" fill="#5b4fc0"/></g><circle id="flash" cx="85" cy="396" r="0" fill="#fff"/><g id="botBub"></g></g>`;
+}
+let sceneKey="";
+function drawScene(n){
+  const m=minsOf(n),sk=sky(m/60),night=sk[2],snow=WX&&WX.snowNow;
+  const k=sk[0]+todayKey+(snow?1:0)+DATA.jobs.length;
+  if(k===sceneKey)return;sceneKey=k;
+  const sunX=180+(m/60-6)/11*1240,sunY=70+Math.abs(m/60-12)*20;
+  let g=`<defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sk[0]}"/><stop offset="1" stop-color="${sk[1]}"/></linearGradient><linearGradient id="rd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4c565b"/><stop offset="1" stop-color="#30383c"/></linearGradient></defs><rect x="-700" width="3000" height="560" fill="url(#sk)"/>`;
+  if(night){for(let i=0;i<40;i++){g+=`<circle cx="${(i*397)%2800-600}" cy="${20+(i*131)%200}" r="${1+i%3*.6}" fill="#fff" opacity=".7"/>`}g+=`<circle cx="1320" cy="96" r="34" fill="#f4f1d8"/><circle cx="1336" cy="86" r="30" fill="${sk[0]}"/>`}
+  else g+=`<circle cx="${sunX}" cy="${sunY}" r="48" fill="#ffd257"/><circle cx="${sunX}" cy="${sunY}" r="66" fill="#ffd257" opacity=".2"/>`;
+  g+=`<path d="M-700 320 Q-400 260 -200 300 T0 330 Q220 250 470 310 T930 300 T1360 285 T1600 310 T1900 300 T2300 290 V440 H-700Z" fill="${night?"#163a39":"#86c9a1"}" opacity=".7"/>`;
+  g+=`<path d="M-700 380 Q-300 340 0 370 T680 372 T1600 360 T2300 370 V440 H-700Z" fill="${snow?"#e9f1f4":night?"#1c4a40":"#63b383"}"/>`;
+  g+=`<rect x="-700" y="430" width="3000" height="16" fill="${night?"#6c7a7e":"#c9d1d3"}"/><rect x="-700" y="446" width="3000" height="114" fill="url(#rd)"/><rect x="-700" y="446" width="3000" height="5" fill="#252c30"/>`;
+  for(let x=-680;x<2300;x+=100)g+=`<polygon points="${x},500 ${x+52},500 ${x+48},506 ${x-4},506" fill="#efe7c4" opacity=".75"/>`;
+  [-560,-430,-300,-110,-40,520,1560,1640,1720,1850,1990,2120].forEach((x,i)=>g+=tree(x,.7+(i%2)*.35,night));
+  g+=house(80,270,170,["#f7f9f8","#cdd8d5","#2f8a78","#206454"],night);
+  g+=`<rect x="120" y="286" width="190" height="40" rx="8" fill="#0b2222"/><text x="215" y="314" text-anchor="middle" font-family="'Pixelify Sans',monospace" font-weight="700" font-size="24" fill="#6fe3cf">PROSPECT HQ</text>`;
+  today.forEach((j,i)=>{g+=house(j.x-95,180,124,PAL[i%PAL.length],night)});
+  today.forEach((j,i)=>{const h=124;g+=`<g id="b${i}">${badge(j.x-5,BASE-h-h*.62-8,first(j.who),j.town+" · "+t12(j.sm),false)}</g>`});
+  if(!today.length)g+=badge(1000,300,"No cleanings today","W64 stays parked at HQ",false);
+  g+=agents()+`<g id="bubbles"></g>`+CAR;
+  if(snow){for(let i=0;i<70;i++){g+=`<circle class="sn" style="animation-delay:-${(i*.37)%6}s" cx="${(i*173)%2800-600}" cy="140" r="${2+i%3}" fill="#fff" opacity=".85"/>`}}
   $("town").innerHTML=g;
 }
 
+/* ---------- live tick ---------- */
+let lastActive=-1;
 function tick(){
-  const m=nowMin(),st=state(m),hNow=m/60;
-  drawScene(m);
-  const f=Math.max(0,Math.min(1,(m-st.a)/((st.b-st.a)||1)));
-  const x=st.x0+(st.x1-st.x0)*f;
-  const carG=$("car"),carIn=$("carIn");
-  if(carG){carG.setAttribute("transform","translate("+x+" 0)");carIn.setAttribute("transform",st.x1<st.x0?"scale(-1 1)":"")}
-  const bub=$("bubbles");
-  if(bub){bub.innerHTML=st.k==="clean"?[0,1,2,3].map(i=>`<circle class="bub" cx="${st.j.x-60+i*38}" cy="${330+(i%2)*20}" r="${9+(i%3)*3}" fill="#fff" opacity=".85" stroke="#7fe0d0" stroke-width="3" style="animation-delay:${i*.6}s"/>`).join(""):""}
-  const T={home:["At HQ","Parked at home base"],wait:["Parked between jobs","Finished at "+(st.j&&st.j.client)],drive:["On the way to "+(st.j&&st.j.town),"Arriving "+(st.j&&fmt(st.j.s))+" · "+(st.j&&st.j.client)],clean:["Job in progress",st.j?`${st.j.client}, ${st.j.town} · ${fmt(st.j.s)}–${fmt(st.j.e)} · ${st.j.crew}`:""],back:["Heading back to HQ","Last job done"]};
-  const pill={home:'<span class="pill home">Home</span> ',wait:'<span class="pill home">Break</span> ',drive:'<span class="pill drive">Driving</span> ',clean:'<span class="pill">Cleaning</span> ',back:'<span class="pill drive">Driving</span> '};
-  $("stTitle").innerHTML=pill[st.k]+esc(T[st.k][0]);
-  $("stSub").textContent=T[st.k][1]||"";
-  $("stBar").style.width=(st.k==="home"?0:f*100)+"%";
-  const d=new Date();
-  let hh=Math.floor(hNow),mm=Math.floor(m%60);
-  $("time").textContent=(hh%12||12)+":"+String(mm).padStart(2,"0");
-  $("date").textContent=(hh<12?"Good morning · ":hh<17?"Good afternoon · ":"Good evening · ")+d.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"})+(DEMO?" · demo day":"");
-  $("jobs").innerHTML=jobs.map(j=>{const c=m>=j.e?"done":m>=j.s?"now":"";const s=c==="done"?"Done":c==="now"?"In progress":(m>=j.s-30?"Driving":"Upcoming");return`<div class="job ${c}"><span class="t">${esc(j.start)}</span><span class="who">${esc(j.client)}, ${esc(j.town)}</span><span class="st">${s}</span><small>${esc(j.detail)} · ${esc(j.crew)}</small></div>`}).join("")+`<div class="sample">Sample jobs until ZenMaid is connected</div>`;
-}
-
-/* ===== Static panels ===== */
-function panels(){
-  const d=new Date(),dow=(d.getDay()+6)%7,mon=new Date(d);mon.setDate(d.getDate()-dow);
-  const names=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
-  $("week").innerHTML=names.map((n,i)=>{const day=new Date(mon);day.setDate(mon.getDate()+i);
-    const ev=i===dow?DATA.jobs.map(j=>j.start+" "+j.client.replace(" home","")):(DATA.week[i]||[]);
-    return`<div class="day ${i===dow?"today":""}"><b>${n} ${day.getDate()}</b>${ev.length?ev.map(e=>`<div class="e">${esc(e)}</div>`).join(""):'<span class="off">'+(i===6?"Closed":"Open")+"</span>"}</div>`}).join("");
-  $("nums").innerHTML=DATA.stats.map(s=>`<div class="num"><b>${esc(s.v)}</b><span>${esc(s.l)}</span><div class="up">${esc(s.d)}</div></div>`).join("");
-  const icon={
-    sun:`<circle cx="32" cy="32" r="14" fill="#ffcf4a"/>`,
-    cloud:`<ellipse cx="34" cy="36" rx="22" ry="12" fill="#cfe3df"/><circle cx="26" cy="30" r="11" fill="#cfe3df"/>`,
-    partly:`<circle cx="24" cy="24" r="12" fill="#ffcf4a"/><ellipse cx="38" cy="40" rx="20" ry="11" fill="#cfe3df"/>`,
-    snow:`<ellipse cx="34" cy="28" rx="22" ry="12" fill="#cfe3df"/>`+[16,30,44].map(x=>`<rect x="${x}" y="48" width="6" height="6" fill="#fff"/>`).join(""),
-    rain:`<ellipse cx="34" cy="28" rx="22" ry="12" fill="#9fb6c2"/>`+[18,32,46].map(x=>`<rect x="${x}" y="46" width="4" height="12" fill="#7fe0d0"/>`).join("")
+  const n=now();
+  if(key(n)!==todayKey){buildRoute(n);sceneKey="";renderAll()}
+  drawScene(n);
+  const m=minsOf(n),st=state(m),f=Math.max(0,Math.min(1,(m-st.a)/((st.b-st.a)||1))),x=st.x0+(st.x1-st.x0)*f;
+  const car=$("car");if(car){car.setAttribute("transform","translate("+x.toFixed(1)+" 0)");$("carIn").setAttribute("transform",st.x1<st.x0?"scale(-1 1)":"")}
+  const b=$("bubbles");
+  if(b){const act=st.k==="clean"?st.j:null;const id=act?act.d+act.s:"";
+    if(b.getAttribute("data-k")!==id){b.setAttribute("data-k",id);b.innerHTML=act?[0,1,2,3,4].map(i=>`<circle class="bub" cx="${act.x-70+i*34}" cy="${250+(i%2)*26}" r="${10+(i%3)*4}" fill="#fff" opacity=".9" stroke="#6fe3cf" stroke-width="3" style="animation-delay:${i*.5}s"/>`).join(""):""}
+    today.forEach((j,i)=>{const e=$("b"+i);if(e){const on=act===j;if(e.getAttribute("data-on")!==String(on)){e.setAttribute("data-on",String(on));e.innerHTML=badge(j.x-5,BASE-124-124*.62-8,first(j.who),j.town+" · "+t12(j.sm),on)}}});
+  }
+  const nx=today.filter(j=>j.sm>m)[0];
+  const T={
+    none:["No cleanings today",nextLine(n)],
+    home0:["At HQ","First cleaning "+(today[0]?t12(today[0].sm)+" · "+first(today[0].who)+", "+today[0].town:"")],
+    drive:["Driving to "+(st.j?st.j.town:""),st.j?first(st.j.who)+" · starts "+t12(st.j.sm):""],
+    clean:["Cleaning at "+(st.j?first(st.j.who)+"'s":""),st.j?st.j.town+" · "+t12(st.j.sm,false)+"–"+t12(st.j.em)+" · "+Math.ceil(st.j.em-m)+" min left":""],
+    wait:["Between cleanings",nx?"Next: "+t12(nx.sm)+" · "+first(nx.who)+", "+nx.town:""],
+    back:["Heading back to HQ","All "+today.length+" cleanings done"],
+    home1:["Back at HQ",today.length+" cleaning"+(today.length>1?"s":"")+" done today · "+money(sum(today))]
   };
-  $("wxnow").innerHTML=`<b>${DATA.wxNow.temp}°</b><span>${esc(DATA.wxNow.text)}</span>`;
-  $("wx").innerHTML=DATA.weather.map((w,i)=>{const day=new Date(d);day.setDate(d.getDate()+i);
-    return`<div><b>${i?names[(day.getDay()+6)%7]:"Today"}</b><svg viewBox="0 0 64 64" aria-label="${w.t}">${icon[w.t]}</svg><div class="hi">${w.hi}°</div><div class="lo">${w.lo}°</div></div>`}).join("");
+  const P={none:"home",home0:"home",drive:"drive",clean:"",wait:"home",back:"drive",home1:"home"};
+  const L={none:"Parked",home0:"Parked",drive:"Driving",clean:"Cleaning",wait:"Break",back:"Driving",home1:"Done"};
+  const tt=T[st.k];
+  const h=`<span class="pill ${P[st.k]}">${L[st.k]}</span> `+esc(tt[0]);
+  if($("stTitle").innerHTML!==h)$("stTitle").innerHTML=h;
+  $("stSub").textContent=tt[1];
+  $("stBar").style.width=(st.k==="clean"||st.k==="drive"||st.k==="back"?f*100:0)+"%";
+  let hh=n.getHours();
+  $("time").textContent=(hh%12||12)+":"+pad(n.getMinutes());
+  $("date").innerHTML=esc(LDAYS[n.getDay()])+"<small>"+esc(MONTHS[n.getMonth()]+" "+n.getDate()+(DEMO?" · demo":""))+"</small>";
+  agentsTick(n,m);
+  const mk=Math.floor(m);if(mk!==lastActive){lastActive=mk;if(tab==="today")renderView()}
+}
+function nextLine(n){const k=key(n);const nx=DATA.jobs.filter(j=>j.d>k).sort((a,b)=>(a.d+a.s<b.d+b.s?-1:1))[0];if(!nx)return"Nothing booked yet";const p=nx.d.split("-");const d=new Date(+p[0],+p[1]-1,+p[2]);return"Next: "+DAYS[d.getDay()]+" "+(d.getMonth()+1)+"/"+d.getDate()+" "+t12(hm(nx.s))+" · "+first(nx.who)}
+function agentsTick(n,m){
+  const on=m>=390&&m<1140, checking=on&&Math.floor(m)%60>=30&&Math.floor(m)%60<35;
+  const sc=$("scout");if(!sc)return;
+  const sx=checking?366+Math.min(1,(m%60-30)/1.5)*70:366;
+  sc.setAttribute("transform","translate("+sx.toFixed(1)+" 0)");
+  const sb=$("scoutBub");const st=checking?"Checking for leads…":on?"":"Zzz";
+  if(sb.getAttribute("data-t")!==st){sb.setAttribute("data-t",st);sb.innerHTML=st?bubble(0,350,st):""}
+  const postWait=(DATA.alerts||[]).some(a=>a.kind==="post"), making=m>=360&&m<380;
+  const bb=$("botBub");const bt=making?"Making today's post…":postWait?"Post waiting on your OK":"";
+  if(bb.getAttribute("data-t")!==bt){bb.setAttribute("data-t",bt);bb.innerHTML=bt?bubble(66,350,bt):""}
+  const fl=$("flash");if(fl)fl.setAttribute("r",making&&Math.floor(Date.now()/700)%3===0?14:0);
+}
+function bubble(x,y,t){const w=t.length*10.5+30;return`<rect x="${x-w/2}" y="${y-36}" width="${w}" height="32" rx="10" fill="#fff"/><polygon points="${x-6},${y-4} ${x+6},${y-4} ${x},${y+6}" fill="#fff"/><text x="${x}" y="${y-14}" text-anchor="middle" font-family="Outfit,sans-serif" font-weight="600" font-size="18" fill="#0b2222">${esc(t)}</text>`}
+
+/* ---------- panels ---------- */
+let tab="", touched=0;
+function tabsFor(n){const d=n.getDay();if(d===0||d===6)return[["recap","Week recap"],["today","Today"],["week",d===0?"Next week":"This week"],["month","This month"]];return[["today","Today"],["week","This week"],["month","This month"]]}
+function renderTabs(n){
+  const ts=tabsFor(n);if(!ts.some(t=>t[0]===tab))tab=ts[0][0];if(renderTabs.day!==key(n)){renderTabs.day=key(n);tab=ts[0][0]}
+  const up=DATA.updated?new Date(DATA.updated):null;
+  $("tabs").innerHTML=ts.map(t=>`<button class="tab${t[0]===tab?" on":""}" data-t="${t[0]}">${t[1]}</button>`).join("")+`<span class="upd">${up&&!isNaN(up)?"ZenMaid synced "+DAYS[up.getDay()]+" "+t12(up.getHours()*60+up.getMinutes()):""}</span>`;
+}
+function jobStatus(j,m){if(m>=j.em)return["done","Done"];if(m>=j.sm)return["now","Cleaning now"];if(m>=j.sm-30)return["drv","On the way"];return["","Upcoming"]}
+function viewToday(n){
+  const m=minsOf(n);
+  if(!today.length){const k=key(n),up=DATA.jobs.filter(j=>j.d>k).sort((a,b)=>(a.d+a.s<b.d+b.s?-1:1)).slice(0,4);return`<div class="empty">No cleanings today. W64 stays parked at HQ.</div>`+(up.length?`<div class="sub">Coming up</div><div class="tl">`+up.map(j=>{const p=j.d.split("-"),d=new Date(+p[0],+p[1]-1,+p[2]);return`<div class="tj"><span class="t">${DAYS[d.getDay()]} ${d.getDate()}</span><span class="w">${esc(j.who)}</span><span class="s">${t12(hm(j.s))}</span><span class="m">${esc(j.town)} · until ${t12(hm(j.e))} · ${money(j.price)}</span></div>`}).join("")+`</div>`:"")}
+  return`<div class="tl">`+today.map(j=>{const s=jobStatus(j,m),p=s[0]==="now"?Math.round((m-j.sm)/(j.em-j.sm)*100):s[0]==="done"?100:0;
+    return`<div class="tj ${s[0]}"><span class="t">${t12(j.sm,false)}</span><span class="w">${esc(j.who)}</span><span class="s">${s[1]}</span><span class="m">${esc(j.town)} · until ${t12(j.em)}${j.rec?" · recurring":" · one-time"} · ${money(j.price)}</span>${p?`<span class="pb"><i style="width:${p}%"></i></span>`:""}</div>`}).join("")+`</div>`;
+}
+function viewWeek(n){
+  const mon=mondayOf(n.getDay()===0?addDays(n,1):n),tk=key(n);let h=`<div class="wk">`;
+  for(let i=0;i<6;i++){const d=addDays(mon,i),k=key(d),js=jobsOn(k);
+    h+=`<div class="wd${k===tk?" today":""}${k<tk?" past":""}"><h4>${DAYS[d.getDay()]} ${d.getDate()}<small>${js.length?money(sum(js)):""}</small></h4>`+(js.length?js.map(j=>`<div class="chip"><b>${t12(hm(j.s))}</b>${esc(first(j.who))}<br><span>${esc(j.town)}</span></div>`).join(""):`<span class="off">No cleanings</span>`)+`</div>`}
+  return h+`</div>`;
+}
+function viewMonth(n){
+  const y=n.getFullYear(),mo=n.getMonth(),tk=key(n),f=new Date(y,mo,1),l=new Date(y,mo+1,0);
+  let d=mondayOf(f);let h=`<div class="mo" style="height:auto;margin-bottom:.4vh">`+["Mon","Tue","Wed","Thu","Fri","Sat"].map(x=>`<div class="mh">${x}</div>`).join("")+`</div><div class="mo" style="height:calc(100% - 1.6em)">`;
+  while(d<=l){for(let i=0;i<6;i++){const dd=addDays(d,i),k=key(dd),js=jobsOn(k),out=dd.getMonth()!==mo;
+      h+=`<div class="md${k===tk?" today":""}${k<tk&&!out?" past":""}${out?" out":""}"><b>${dd.getDate()}</b>${js.length?`<span class="cnt">${js.length} · ${money(sum(js))}</span><div class="nm">${esc(js.map(j=>first(j.who)).join(", "))}</div>`:""}</div>`}
+    d=addDays(d,7)}
+  return h+`</div>`;
+}
+function viewRecap(n){
+  const mon=mondayOf(n.getDay()===0?addDays(n,-1):n),js=weekJobs(mon),done=js.filter(j=>jobEnd(j)<=n);
+  const hrs=done.reduce((s,j)=>s+(hm(j.e)-hm(j.s))/60,0),towns=[];done.forEach(j=>{if(towns.indexOf(j.town)<0)towns.push(j.town)});
+  const by={};done.forEach(j=>{by[j.d]=(by[j.d]||0)+1});let bk="",bc=0;Object.keys(by).forEach(k=>{if(by[k]>bc){bc=by[k];bk=k}});
+  const nmon=addDays(mon,7),nj=weekJobs(nmon);
+  if(!js.length)return`<div class="empty">Quiet week: no cleanings were booked Mon ${mon.getMonth()+1}/${mon.getDate()} – Sat.</div><div class="rline">Next week: <b>${nj.length} cleaning${nj.length===1?"":"s"}</b> booked · ${money(sum(nj))}</div>`;
+  let bd="";if(bk){const p=bk.split("-");bd=LDAYS[new Date(+p[0],+p[1]-1,+p[2]).getDay()]}
+  return`<div class="recap"><div class="big"><b>${done.length}</b><span>cleanings done</span></div><div class="big"><b>${money(sum(done))}</b><span>earned (booked price)</span></div><div class="big"><b>${hrs.toFixed(1)}</b><span>hours cleaning</span></div><div class="big"><b>${towns.length}</b><span>towns visited</span></div></div>
+  <div class="rline">${bd?`Busiest day: <b>${bd}</b> with ${bc} cleanings.<br>`:""}Towns: ${esc(towns.join(", "))}.<br>Next week: <b>${nj.length} cleaning${nj.length===1?"":"s"}</b> booked · ${money(sum(nj))}.</div>`;
+}
+function renderView(){const n=now();const v={today:viewToday,week:viewWeek,month:viewMonth,recap:viewRecap}[tab];$("view").innerHTML=v(n)}
+function renderNums(n){
+  const wk=n.getDay()===0||n.getDay()===6;
+  const mon=mondayOf(n.getDay()===0?addDays(n,1):n),js=weekJobs(mon),done=js.filter(j=>jobEnd(j)<=n);
+  const mk=key(n).slice(0,7),mj=DATA.jobs.filter(j=>j.d.slice(0,7)===mk);
+  $("numsTitle").textContent=wk&&n.getDay()===0?"Next week":"This week";
+  const k=key(n),nx=DATA.jobs.filter(j=>j.d>k||(j.d===k&&hm(j.s)>minsOf(n))).sort((a,b)=>(a.d+a.s<b.d+b.s?-1:1))[0];
+  let nxs="—",nxd="nothing booked";if(nx){const p=nx.d.split("-");const d=new Date(+p[0],+p[1]-1,+p[2]);nxs=t12(hm(nx.s),false);nxd=(nx.d===k?"today":DAYS[d.getDay()]+" "+d.getDate())+" · "+first(nx.who)}
+  $("nums").innerHTML=`<div class="n"><b>${n.getDay()===0?js.length:done.length+" / "+js.length}</b><span>${n.getDay()===0?"booked":"done"}</span></div><div class="n"><b>${money(sum(js))}</b><span>this week</span></div><div class="n"><b>${money(sum(mj))}</b><span>in ${MONTHS[n.getMonth()]}</span></div><div class="n"><b>${nxs}</b><span>next: ${esc(nxd)}</span></div>`;
+}
+function renderCrew(n){
+  const m=minsOf(n),A=DATA.alerts||[],leads=A.filter(a=>a.kind==="lead").length,posts=A.filter(a=>a.kind==="post").length,on=m>=390&&m<1140;
+  const up=DATA.updated?new Date(DATA.updated):null;
+  const rows=[
+    [leads?"wait":on?"on":"","Lead scout",leads?leads+" lead"+(leads>1?"s":"")+" need your OK":on?"Checks every hour at :30":"Off until 6:30 AM"],
+    [posts?"wait":"on","Post bot",posts?"Post needs your OK":"Works on posting days"],
+    ["on","Schedule keeper",up&&!isNaN(up)?"Synced "+DAYS[up.getDay()]+" "+t12(up.getHours()*60+up.getMinutes()):"Copies ZenMaid each morning"]
+  ];
+  $("crew").innerHTML=rows.map(r=>`<div class="ag"><i class="${r[0]}"></i><div><b>${r[1]}</b><br><span>${esc(r[2])}</span></div></div>`).join("");
+}
+function dismissed(){try{return JSON.parse(localStorage.getItem("pcs-ok")||"[]")}catch(e){return[]}}
+function renderToasts(){
+  const dz=dismissed(),A=(DATA.alerts||[]).filter(a=>dz.indexOf(String(a.id))<0).slice(0,3);
+  $("toasts").className=A.length?"toasts":"toasts calm";$("toasts").innerHTML=!A.length?`<span><b>All clear.</b> Nothing needs your OK right now.</span>`:A.map(a=>`<div class="toast ${a.kind==="post"?"post":""}"><span class="ic">${a.kind==="post"?"POST":a.kind==="lead"?"LEAD":"NOTE"}</span><div class="tx"><b>${esc(a.title)}</b><span>${esc(a.detail||"")}</span></div><button data-ok="${esc(a.id)}">OK</button></div>`).join("");
+}
+function renderAll(){const n=now();renderTabs(n);renderView();renderNums(n);renderCrew(n);renderToasts()}
+
+document.addEventListener("click",e=>{
+  const t=e.target.closest?e.target.closest("[data-t],[data-ok]"):null;if(!t)return;
+  if(t.getAttribute("data-t")){tab=t.getAttribute("data-t");touched=Date.now();renderTabs(now());renderView()}
+  if(t.getAttribute("data-ok")){const dz=dismissed();dz.push(t.getAttribute("data-ok"));try{localStorage.setItem("pcs-ok",JSON.stringify(dz.slice(-80)))}catch(err){}renderToasts()}
+});
+function rotate(){if(Date.now()-touched<90000)return;const ts=tabsFor(now()).map(t=>t[0]);tab=ts[(ts.indexOf(tab)+1)%ts.length];renderTabs(now());renderView()}
+
+/* ---------- weather ---------- */
+function wxType(c){if(c===0)return"sun";if(c<=2)return"partly";if(c<=48)return"cloud";if((c>=71&&c<=77)||c===85||c===86)return"snow";if(c>=51)return"rain";return"cloud"}
+const WXT={sun:"Sunny",partly:"Partly cloudy",cloud:"Cloudy",snow:"Snow",rain:"Rain"};
+const ICON={sun:`<circle cx="32" cy="32" r="14" fill="#ffd257"/><circle cx="32" cy="32" r="21" fill="#ffd257" opacity=".25"/>`,
+  cloud:`<ellipse cx="34" cy="38" rx="22" ry="12" fill="#d6e7e3"/><circle cx="26" cy="31" r="12" fill="#d6e7e3"/><circle cx="40" cy="29" r="9" fill="#d6e7e3"/>`,
+  partly:`<circle cx="24" cy="24" r="12" fill="#ffd257"/><ellipse cx="38" cy="40" rx="20" ry="11" fill="#d6e7e3"/><circle cx="32" cy="34" r="9" fill="#d6e7e3"/>`,
+  snow:`<ellipse cx="34" cy="28" rx="22" ry="12" fill="#d6e7e3"/>`+[16,30,44].map(x=>`<circle cx="${x+3}" cy="51" r="4" fill="#fff"/>`).join(""),
+  rain:`<ellipse cx="34" cy="28" rx="22" ry="12" fill="#9fb6c2"/>`+[18,32,46].map(x=>`<rect x="${x}" y="45" width="4" height="13" rx="2" fill="#6fe3cf"/>`).join("")};
+function loadWx(){
+  fetch(`https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&temperature_unit=fahrenheit&timezone=America%2FNew_York&forecast_days=6`)
+  .then(r=>r.json()).then(w=>{
+    const c=wxType(w.current.weather_code);WX={snowNow:c==="snow"};sceneKey="";
+    $("wxnow").innerHTML=`<div class="tp"><svg viewBox="0 0 64 64" width="60" height="60">${ICON[c]}</svg><b>${Math.round(w.current.temperature_2m)}°</b></div><div class="c">${WXT[c]}</div>`;
+    $("wxd").innerHTML=w.daily.time.map((t,i)=>{const p=t.split("-"),d=new Date(+p[0],+p[1]-1,+p[2]),ty=wxType(w.daily.weather_code[i]),pp=w.daily.precipitation_probability_max?w.daily.precipitation_probability_max[i]:null;
+      return`<div><div class="dn">${i?DAYS[d.getDay()]:"Today"}</div><svg viewBox="0 0 64 64">${ICON[ty]}</svg><div class="hi">${Math.round(w.daily.temperature_2m_max[i])}°</div><div class="lo">${Math.round(w.daily.temperature_2m_min[i])}°</div></div>`}).join("");
+  }).catch(()=>{$("wxnow").innerHTML=`<span class="empty">Weather unavailable right now</span>`});
 }
 
-let fi=0;
-function feed(){
-  const it=DATA.feed[fi%DATA.feed.length],el=$("feedTxt");
-  el.style.opacity=0;
-  setTimeout(()=>{el.innerHTML=`<span class="ft">${esc(it[0])}</span>${esc(it[1])}`;el.style.opacity=1;$("feedN").textContent=(fi%DATA.feed.length+1)+" / "+DATA.feed.length+" · sample";fi++},500);
+/* ---------- data ---------- */
+function loadData(){
+  return fetch("data.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(d=>{DATA=d;DATA.jobs=DATA.jobs||[];todayKey="";sceneKey=""}).catch(()=>{});
 }
-
-panels();tick();feed();
-setInterval(tick,DEMO?200:1000);
-setInterval(feed,7000);
-setInterval(panels,10*60*1000);
-setTimeout(()=>location.reload(),30*60*1000);
+loadData().then(()=>{buildRoute(now());renderAll();tick();setInterval(tick,DEMO?100:1000)});
+loadWx();
+setInterval(()=>loadData().then(()=>{buildRoute(now());renderAll()}),5*60000);
+setInterval(loadWx,30*60000);
+setInterval(rotate,20000);
+setInterval(()=>{const n=now();renderNums(n);renderCrew(n)},60000);
+setTimeout(()=>location.reload(),4*3600000);
 window.addEventListener("hashchange",()=>location.reload());
 }
