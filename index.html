@@ -140,7 +140,19 @@ button{font:inherit;color:inherit}
 .wxd svg{width:100%;max-width:48px;height:auto;display:block;margin:0 auto}
 .wxd .dn{font-weight:700;font-size:.85em}
 .wxd .hi{font-weight:700}.wxd .lo{color:var(--mute);font-size:.85em}
-.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6vw}
+.nums{display:grid;grid-template-columns:1fr 1fr 2fr;gap:.8vw;align-items:start}
+.n b small{font-size:.55em;color:var(--mute);font-weight:600}
+.eb{display:block;height:8px;border-radius:4px;background:#06191a;margin-top:.6vh;overflow:hidden}
+.eb i{display:block;height:100%;background:var(--aqua)}
+#lock{position:fixed;top:0;left:0;right:0;bottom:0;z-index:20;background:var(--bg);display:flex;align-items:center;justify-content:center}
+#lock[hidden]{display:none}
+#lock form{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:4vh 3vw;display:flex;flex-direction:column;gap:1.4vh;min-width:min(90vw,560px)}
+#lock h1{margin:0;font-size:1.6em}
+#lock p{margin:0;color:var(--mute)}
+#lock input{font:inherit;font-size:1.2em;padding:.5em .7em;border-radius:12px;border:2px solid var(--line);background:var(--panel2);color:var(--ink)}
+#lock input:focus{outline:3px solid var(--aqua)}
+#lock button{font:inherit;font-weight:700;padding:.6em;border-radius:12px;border:0;background:var(--aqua);color:#082020;cursor:pointer;min-height:44px}
+#lockMsg{color:var(--coral)}
 .n b{display:block;font:800 clamp(20px,1.75vw,46px)/1.05 Outfit,system-ui,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .n span{color:var(--mute);font-size:.85em}
 .crew{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8vw;align-items:start}
@@ -151,7 +163,7 @@ button{font:inherit;color:inherit}
 .ag i.wait{background:var(--coral);box-shadow:0 0 0 5px rgba(255,122,89,.25)}
 .ag b{white-space:nowrap}
 .ag span{color:var(--mute);font-size:.85em}
-.card h3{font-family:"Pixelify Sans",Outfit,sans-serif;margin:0 0 .6vh;font-size:1em;color:var(--aqua);font-weight:700}
+.card h3{margin:0 0 .6vh;font-size:1em;color:var(--aqua);font-weight:700}
 @media (max-width:900px){body{overflow:auto}.app{height:auto;grid-template-rows:auto}.scene{height:60vw;min-height:280px}.low{grid-template-columns:1fr}.head{grid-template-columns:1fr}.car-card{width:auto}.clock b{font-size:40px}.wk,.mo{grid-template-columns:repeat(2,minmax(0,1fr))}.recap{grid-template-columns:1fr 1fr}}
 </style>
   <div class="side">
@@ -161,6 +173,7 @@ button{font:inherit;color:inherit}
   </div>
 </section>
 </div>
-<script src="app.js?v=4"></script>
+<div id="lock" hidden><form id="lockForm"><h1>Prospect Cleaning HQ</h1><p>Enter the display password. The TV remembers it after this.</p><input id="lockIn" type="password" autocomplete="current-password" aria-label="Password"><button type="submit">Unlock</button><span id="lockMsg"></span></form></div>
+<script src="app.js?v=5"></script>
 </body>
 </html>
