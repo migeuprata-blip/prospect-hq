@@ -1,6 +1,6 @@
 {
 /* Prospect Cleaning HQ: TV display. Data: data.json (schedule from ZenMaid, alerts), weather from Open-Meteo. */
-const LAT=42.49, LON=-71.52, HQX=540, BASE=430;
+const LAT=42.49, LON=-71.52, GX=-100, GW=260, GH=130, HQX=GX+GW/2, BASE=430;
 let DATA={updated:"",jobs:[],alerts:[],agents:{}};
 let WX=null;
 const DEMO=location.hash==="#demo";
@@ -97,13 +97,18 @@ const CAR=`<g id="car"><g id="carTag"><rect x="-40" y="338" width="80" height="3
 <circle cx="66" cy="514" r="24" fill="#191b1d"/><circle cx="66" cy="514" r="11" fill="#a3acb4"/>
 </g></g>`;
 function agents(){
-  return`<g id="mailbox"><rect x="-128" y="388" width="8" height="46" fill="#5a3b26"/><rect x="-144" y="368" width="42" height="26" rx="10" fill="#3b6fb6"/><rect x="-106" y="358" width="5" height="16" fill="#ff7a59"/></g>
+  return`<g id="mailbox"><rect x="676" y="388" width="8" height="46" fill="#5a3b26"/><rect x="660" y="368" width="42" height="26" rx="10" fill="#3b6fb6"/><rect x="698" y="358" width="5" height="16" fill="#ff7a59"/></g>
 <g id="scout"><g class="bob"><rect x="-10" y="386" width="20" height="30" rx="5" fill="#ff7a59"/><circle cx="0" cy="374" r="11" fill="#f2c9a0"/><rect x="-11" y="360" width="22" height="7" rx="3" fill="#2c3c63"/><rect x="10" y="392" width="18" height="12" fill="#fff" stroke="#2a1610" stroke-width="1.5"/><rect x="-9" y="416" width="7" height="16" fill="#2c3c63"/><rect x="2" y="416" width="7" height="16" fill="#2c3c63"/></g><g id="scoutBub"></g></g>
-<g id="bot"><g class="bob2"><rect x="38" y="378" width="36" height="34" rx="8" fill="#8b7bff"/><rect x="44" y="386" width="24" height="12" rx="4" fill="#0b2222"/><circle cx="51" cy="392" r="3" fill="#6fe3cf"/><circle cx="61" cy="392" r="3" fill="#6fe3cf"/><rect x="54" y="366" width="4" height="12" fill="#8b7bff"/><circle cx="56" cy="364" r="5" fill="#ffd257"/><rect x="74" y="388" width="22" height="16" rx="3" fill="#2a2f35"/><circle cx="85" cy="396" r="5" fill="#9fd5ff"/><rect x="44" y="412" width="8" height="18" fill="#5b4fc0"/><rect x="60" y="412" width="8" height="18" fill="#5b4fc0"/></g><circle id="flash" cx="85" cy="396" r="0" fill="#fff"/><g id="botBub"></g></g>`;
+<g id="bot" transform="translate(470 0)"><g class="bob2"><rect x="38" y="378" width="36" height="34" rx="8" fill="#8b7bff"/><rect x="44" y="386" width="24" height="12" rx="4" fill="#0b2222"/><circle cx="51" cy="392" r="3" fill="#6fe3cf"/><circle cx="61" cy="392" r="3" fill="#6fe3cf"/><rect x="54" y="366" width="4" height="12" fill="#8b7bff"/><circle cx="56" cy="364" r="5" fill="#ffd257"/><rect x="74" y="388" width="22" height="16" rx="3" fill="#2a2f35"/><circle cx="85" cy="396" r="5" fill="#9fd5ff"/><rect x="44" y="412" width="8" height="18" fill="#5b4fc0"/><rect x="60" y="412" width="8" height="18" fill="#5b4fc0"/></g><circle id="flash" cx="85" cy="396" r="0" fill="#fff"/><g id="botBub"></g></g>`;
 }
 function garage(night){
-  const x=420,w=240,h=118,y=BASE-h,dx=46,dy=-26;
-  return`<polygon points="${x+w},${y} ${x+w+dx},${y+dy} ${x+w+dx},${BASE+dy} ${x+w},${BASE}" fill="#c3cfcc"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#e9efed"/><polygon points="${x-8},${y} ${x+8},${y-24} ${x+w+8+dx},${y-24+dy} ${x+w+8},${y}" fill="#206454"/><polygon points="${x-8},${y} ${x+w+8},${y} ${x+w+8},${y+8} ${x-8},${y+8}" fill="#2f8a78"/><rect x="${x+16}" y="${y+22}" width="${w-32}" height="${h-22}" fill="${night?"#121a1c":"#2a3438"}"/>${[0,1,2,3].map(i=>`<rect x="${x+16}" y="${y+22+i*9}" width="${w-32}" height="5" fill="#8fa3a8" opacity=".55"/>`).join("")}<polygon points="${x+10},${BASE} ${x+w-10},${BASE} ${x+w+30},${BASE+16} ${x-30},${BASE+16}" fill="#b7c1c3"/><text x="${x+w/2}" y="${y+16}" text-anchor="middle" font-family="Outfit,sans-serif" font-weight="800" font-size="13" fill="#206454" letter-spacing="2">GARAGE</text>`}
+  const x=GX,w=GW,h=GH,y=BASE-h,dx=40,dy=-22,rh=h*.5,d0=x+22,d1=x+w-22,dt=y+30;
+  return`<ellipse cx="${x+w/2+20}" cy="${BASE+4}" rx="${w*.7}" ry="10" fill="#000" opacity=".18"/><polygon points="${x+w},${y} ${x+w+dx},${y+dy} ${x+w+dx},${BASE+dy} ${x+w},${BASE}" fill="#cdd8d5"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#f7f9f8"/><rect x="${d0}" y="${dt}" width="${d1-d0}" height="${BASE-dt}" fill="${night?"#0d1416":"#1f282b"}"/><rect x="${d0}" y="${dt}" width="${d1-d0}" height="16" fill="#9fb0b4"/><rect x="${d0}" y="${dt+16}" width="${d1-d0}" height="3" fill="#000" opacity=".3"/><polygon points="${d0},${BASE} ${d1},${BASE} ${d1+34},${BASE+16} ${d0-34},${BASE+16}" fill="${night?"#5d6a6d":"#b9c3c5"}"/>`;
+}
+function garageFront(night){
+  const x=GX,w=GW,h=GH,y=BASE-h,dx=40,dy=-22,rh=h*.5,d0=x+22,d1=x+w-22,dt=y+30;
+  return`<path d="M${x} ${y} H${x+w} V${BASE} H${d1} V${dt} H${d0} V${BASE} H${x} Z" fill="#f7f9f8"/><rect x="${d0-6}" y="${dt-6}" width="${d1-d0+12}" height="6" fill="#d9e2df"/><polygon points="${x+w/2},${y-rh} ${x+w/2+dx},${y-rh+dy} ${x+w+12+dx},${y+dy} ${x+w+12},${y}" fill="#206454"/><polygon points="${x-12},${y} ${x+w/2},${y-rh} ${x+w+12},${y}" fill="#2f8a78"/><rect x="${x-12}" y="${y-2}" width="${w+24}" height="6" fill="#000" opacity=".18"/><circle cx="${x+w/2}" cy="${y-rh*.45}" r="11" fill="${night?"#ffd77a":"#d5eef8"}" stroke="#fff" stroke-width="3"/><rect x="${x+w+6}" y="${y+24}" width="10" height="7" rx="2" fill="${night?"#ffd77a":"#9aa5ae"}"/>`;
+}
 let sceneKey="";
 function drawScene(n){
   const m=minsOf(n),sk=sky(m/60),night=sk[2],snow=WX&&WX.snowNow;
@@ -117,14 +122,14 @@ function drawScene(n){
   g+=`<path d="M-700 380 Q-300 340 0 370 T680 372 T1600 360 T2300 370 V440 H-700Z" fill="${snow?"#e9f1f4":night?"#1c4a40":"#63b383"}"/>`;
   g+=`<rect x="-700" y="430" width="3000" height="16" fill="${night?"#6c7a7e":"#c9d1d3"}"/><rect x="-700" y="446" width="3000" height="114" fill="url(#rd)"/><rect x="-700" y="446" width="3000" height="5" fill="#252c30"/>`;
   for(let x=-680;x<2300;x+=100)g+=`<polygon points="${x},500 ${x+52},500 ${x+48},506 ${x-4},506" fill="#efe7c4" opacity=".75"/>`;
-  [-560,-430,-300,-250,720,1630,1700,1780,1880,1990,2120].forEach((x,i)=>g+=tree(x,.7+(i%2)*.35,night));
-  g+=house(80,270,170,["#f7f9f8","#cdd8d5","#2f8a78","#206454"],night);
-  g+=`<rect x="120" y="286" width="190" height="40" rx="8" fill="#0b2222"/><text x="215" y="314" text-anchor="middle" font-family="'Pixelify Sans',monospace" font-weight="700" font-size="24" fill="#6fe3cf">PROSPECT HQ</text>`;
+  [-560,-430,-300,-200,710,1630,1700,1780,1880,1990,2120].forEach((x,i)=>g+=tree(x,.7+(i%2)*.35,night));
+  g+=house(200,270,170,["#f7f9f8","#cdd8d5","#2f8a78","#206454"],night);
+  g+=`<rect x="240" y="286" width="190" height="40" rx="8" fill="#0b2222"/><text x="335" y="314" text-anchor="middle" font-family="'Pixelify Sans',monospace" font-weight="700" font-size="24" fill="#6fe3cf">PROSPECT HQ</text>`;
   g+=garage(night);
   today.forEach((j,i)=>{g+=house(j.x-95,180,124,PAL[i%PAL.length],night)});
   today.forEach((j,i)=>{const h=124;g+=`<g id="b${i}">${badge(j.x-5,BASE-h-h*.62-8,first(j.who),j.town+" · "+t12(j.sm),false)}</g>`});
-  if(!today.length)g+=badge(1150,300,"No cleanings today","W64 stays parked at HQ",false);
-  g+=agents()+`<g id="bubbles"></g>`+CAR;
+  if(!today.length)g+=badge(1150,300,"No cleanings today","W64 stays in the garage",false);
+  g+=agents()+`<g id="bubbles"></g>`+CAR+`<g id="garF">${garageFront(night)}</g>`;
   if(snow){for(let i=0;i<70;i++){g+=`<circle class="sn" style="animation-delay:-${(i*.37)%6}s" cx="${(i*173)%2800-600}" cy="140" r="${2+i%3}" fill="#fff" opacity=".85"/>`}}
   $("town").innerHTML=g;
 }
@@ -136,7 +141,9 @@ function tick(){
   if(key(n)!==todayKey){buildRoute(n);sceneKey="";renderAll()}
   drawScene(n);
   const m=minsOf(n),st=state(m),f=Math.max(0,Math.min(1,(m-st.a)/((st.b-st.a)||1))),x=st.x0+(st.x1-st.x0)*f;
-  const parked=x<=HQX+1&&st.x0===st.x1;const car=$("car");if(car){car.setAttribute("transform",parked?"translate("+(HQX).toFixed(1)+" 34) scale(.86)":"translate("+x.toFixed(1)+" 0)");$("carIn").setAttribute("transform",st.x1<st.x0?"scale(-1 1)":"")}
+  let bl=1;if(st.x0===st.x1&&st.x0===HQX)bl=0;else if(st.x0===HQX&&st.x1!==HQX)bl=Math.min(1,f/.18);else if(st.x1===HQX&&st.x0!==HQX)bl=Math.min(1,(1-f)/.18);
+  const PS=.62,sc=PS+(1-PS)*bl,ty=(432-538*PS)*(1-bl),car=$("car");
+  if(car){car.setAttribute("transform","translate("+x.toFixed(1)+" "+ty.toFixed(1)+") scale("+sc.toFixed(3)+")");$("carIn").setAttribute("transform",st.x1<st.x0?"scale(-1 1)":"");$("carTag").style.display=bl<.3?"none":""}
   const b=$("bubbles");
   if(b){const act=st.k==="clean"?st.j:null;const id=act?act.d+act.s:"";
     if(b.getAttribute("data-k")!==id){b.setAttribute("data-k",id);b.innerHTML=act?[0,1,2,3,4].map(i=>`<circle class="bub" cx="${act.x-70+i*34}" cy="${250+(i%2)*26}" r="${10+(i%3)*4}" fill="#fff" opacity=".9" stroke="#6fe3cf" stroke-width="3" style="animation-delay:${i*.5}s"/>`).join(""):""}
@@ -169,12 +176,12 @@ function nextLine(n){const k=key(n);const nx=DATA.jobs.filter(j=>j.d>k).sort((a,
 function agentsTick(n,m){
   const on=m>=390&&m<1140, checking=on&&Math.floor(m)%60>=30&&Math.floor(m)%60<35;
   const sc=$("scout");if(!sc)return;
-  const sx=checking?-20-Math.min(1,(m%60-30)/1.5)*60:-20;
+  const sx=checking?600+Math.min(1,(m%60-30)/1.5)*44:600;
   sc.setAttribute("transform","translate("+sx.toFixed(1)+" 0)");
   const sb=$("scoutBub");const st=checking?"Checking for leads…":on?"":"Zzz";
   if(sb.getAttribute("data-t")!==st){sb.setAttribute("data-t",st);sb.innerHTML=st?bubble(0,350,st):""}
-  const postWait=(DATA.alerts||[]).some(a=>a.kind==="post"), making=isPostDay(n)&&m>=360&&m<380;
-  const bb=$("botBub");const bt=making?"Making today's post…":postWait?"Post waiting on your OK":"";
+  const postWait=(DATA.alerts||[]).some(a=>a.kind==="post"), making=isPostDay(n)&&m>=389&&m<415&&!postWait;
+  const bb=$("botBub");const bt=making?(m<400?"Researching reels…":"Making today's post…"):postWait?"Post waiting on your OK":"";
   if(bb.getAttribute("data-t")!==bt){bb.setAttribute("data-t",bt);bb.innerHTML=bt?bubble(66,350,bt):""}
   const fl=$("flash");if(fl)fl.setAttribute("r",making&&Math.floor(Date.now()/700)%3===0?14:0);
 }
@@ -191,7 +198,7 @@ function renderTabs(n){
 function jobStatus(j,m){if(m>=j.em)return["done","Done"];if(m>=j.sm)return["now","Cleaning now"];if(m>=j.sm-30)return["drv","On the way"];return["","Upcoming"]}
 function viewToday(n){
   const m=minsOf(n);
-  if(!today.length){const k=key(n),up=DATA.jobs.filter(j=>j.d>k).sort((a,b)=>(a.d+a.s<b.d+b.s?-1:1)).slice(0,4);return`<div class="empty">No cleanings today. W64 stays parked at HQ.</div>`+(up.length?`<div class="sub">Coming up</div><div class="tl">`+up.map(j=>{const p=j.d.split("-"),d=new Date(+p[0],+p[1]-1,+p[2]);return`<div class="tj"><span class="t">${DAYS[d.getDay()]} ${d.getDate()}</span><span class="w">${esc(j.who)}</span><span class="s">${t12(hm(j.s))}</span><span class="m">${esc(j.town)} · until ${t12(hm(j.e))} · ${money(j.price)}</span></div>`}).join("")+`</div>`:"")}
+  if(!today.length){const k=key(n),up=DATA.jobs.filter(j=>j.d>k).sort((a,b)=>(a.d+a.s<b.d+b.s?-1:1)).slice(0,4);return`<div class="empty">No cleanings today. W64 stays in the garage.</div>`+(up.length?`<div class="sub">Coming up</div><div class="tl">`+up.map(j=>{const p=j.d.split("-"),d=new Date(+p[0],+p[1]-1,+p[2]);return`<div class="tj"><span class="t">${DAYS[d.getDay()]} ${d.getDate()}</span><span class="w">${esc(j.who)}</span><span class="s">${t12(hm(j.s))}</span><span class="m">${esc(j.town)} · until ${t12(hm(j.e))} · ${money(j.price)}</span></div>`}).join("")+`</div>`:"")}
   return`<div class="tl">`+today.map(j=>{const s=jobStatus(j,m),p=s[0]==="now"?Math.round((m-j.sm)/(j.em-j.sm)*100):s[0]==="done"?100:0;
     return`<div class="tj ${s[0]}"><span class="t">${t12(j.sm,false)}</span><span class="w">${esc(j.who)}</span><span class="s">${s[1]}</span><span class="m">${esc(j.town)} · until ${t12(j.em)}${j.rec?" · recurring":" · one-time"} · ${money(j.price)}</span>${p?`<span class="pb"><i style="width:${p}%"></i></span>`:""}</div>`}).join("")+`</div>`;
 }
@@ -240,7 +247,7 @@ function renderCrew(n){
   $("crew").innerHTML=rows.map(r=>`<div class="ag"><i class="${r[0]}"></i><div><b>${r[1]}</b><br><span>${esc(r[2])}</span></div></div>`).join("");
 }
 function isPostDay(d){const k=key(d);if(["2026-12-10","2026-12-13","2026-12-15","2026-12-17","2026-12-20","2026-12-22","2026-12-24","2026-12-26","2026-12-29","2026-12-31"].indexOf(k)>=0)return true;if(k<"2027-01-02")return false;return Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate())-new Date(2027,0,2))/864e5)%2===0}
-function postLine(n){if(isPostDay(n))return"Posting today";for(let i=1;i<14;i++){const d=addDays(n,i);if(isPostDay(d))return i===1?"Next post tomorrow":"Next post "+DAYS[d.getDay()]+" "+(d.getMonth()+1)+"/"+d.getDate()}return"No post scheduled"}
+function postLine(n){const m=minsOf(n);if(isPostDay(n))return m<389?"Starts 6:30 today":m<415?"Making today's post (ready ~6:50)":"Posting today";for(let i=1;i<14;i++){const d=addDays(n,i);if(isPostDay(d))return i===1?"Next post tomorrow":"Next post "+DAYS[d.getDay()]+" "+(d.getMonth()+1)+"/"+d.getDate()}return"No post scheduled"}
 function dismissed(){try{return JSON.parse(localStorage.getItem("pcs-ok")||"[]")}catch(e){return[]}}
 function renderToasts(){
   const dz=dismissed(),A=(DATA.alerts||[]).filter(a=>dz.indexOf(String(a.id))<0).slice(0,3);
