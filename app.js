@@ -1,6 +1,6 @@
 {
 /* Prospect Cleaning HQ: TV display. Data: data.json (schedule from ZenMaid, alerts), weather from Open-Meteo. */
-const LAT=42.49, LON=-71.52, GX=-100, GW=260, GH=130, HQX=GX+GW/2, BASE=430;
+const LAT=42.49, LON=-71.52, GX=-130, GW=260, GH=130, HQX=GX+GW/2, BASE=430;
 let DATA={updated:"",jobs:[],alerts:[],agents:{}};
 let WX=null;
 const DEMO=location.hash==="#demo";
@@ -103,8 +103,20 @@ function agents(){
 }
 function garage(night){
   const x=GX,w=GW,h=GH,y=BASE-h,dx=40,dy=-22,rh=h*.5,d0=x+22,d1=x+w-22,dt=y+30;
-  return`<ellipse cx="${x+w/2+20}" cy="${BASE+4}" rx="${w*.7}" ry="10" fill="#000" opacity=".18"/><polygon points="${x+w},${y} ${x+w+dx},${y+dy} ${x+w+dx},${BASE+dy} ${x+w},${BASE}" fill="#cdd8d5"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#f7f9f8"/><rect x="${d0}" y="${dt}" width="${d1-d0}" height="${BASE-dt}" fill="${night?"#0d1416":"#1f282b"}"/><rect x="${d0}" y="${dt}" width="${d1-d0}" height="16" fill="#9fb0b4"/><rect x="${d0}" y="${dt+16}" width="${d1-d0}" height="3" fill="#000" opacity=".3"/><polygon points="${d0},${BASE} ${d1},${BASE} ${d1+34},${BASE+16} ${d0-34},${BASE+16}" fill="${night?"#5d6a6d":"#b9c3c5"}"/>`;
+  return`<ellipse cx="${x+w/2+20}" cy="${BASE+4}" rx="${w*.7}" ry="10" fill="#000" opacity=".18"/><polygon points="${x+w},${y} ${x+w+dx},${y+dy} ${x+w+dx},${BASE+dy} ${x+w},${BASE}" fill="#cdd8d5"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#f7f9f8"/><rect x="${d0}" y="${dt}" width="${d1-d0}" height="${BASE-dt}" fill="${night?"#0d1416":"#1f282b"}"/><rect x="${d0}" y="${dt}" width="${d1-d0}" height="16" fill="#9fb0b4"/><rect x="${d0}" y="${dt+16}" width="${d1-d0}" height="3" fill="#000" opacity=".3"/><polygon points="${d0},${BASE} ${d1},${BASE} ${d1+34},${BASE+16} ${d0-34},${BASE+16}" fill="${night?"#5d6a6d":"#b9c3c5"}"/>`+carFront(x+w/2);
 }
+function carFront(c){const b=BASE;
+  return`<g id="carF"><ellipse cx="${c}" cy="${b+2}" rx="80" ry="6" fill="#000" opacity=".35"/>
+<rect x="${c-66}" y="${b-16}" width="22" height="18" rx="4" fill="#16181a"/><rect x="${c+44}" y="${b-16}" width="22" height="18" rx="4" fill="#16181a"/>
+<path d="M${c-52} ${b-58} L${c-44} ${b-96} Q${c-42} ${b-100} ${c-36} ${b-100} H${c+36} Q${c+42} ${b-100} ${c+44} ${b-96} L${c+52} ${b-58} Z" fill="#eef2f5"/>
+<rect x="${c-40}" y="${b-104}" width="80" height="5" rx="2" fill="#3a4148"/>
+<path d="M${c-44} ${b-60} L${c-37} ${b-92} H${c+37} L${c+44} ${b-60} Z" fill="#253848"/><path d="M${c-30} ${b-88} L${c-14} ${b-88} L${c-26} ${b-64} L${c-38} ${b-64} Z" fill="#fff" opacity=".16"/>
+<rect x="${c-70}" y="${b-62}" width="140" height="50" rx="10" fill="#f6f8fa" stroke="#c4cdd5" stroke-width="2"/>
+<rect x="${c-78}" y="${b-70}" width="12" height="9" rx="3" fill="#dfe6ec"/><rect x="${c+66}" y="${b-70}" width="12" height="9" rx="3" fill="#dfe6ec"/>
+<path d="M${c-62} ${b-52} H${c-36} L${c-40} ${b-42} H${c-62} Z" fill="#ffe9a8"/><path d="M${c+62} ${b-52} H${c+36} L${c+40} ${b-42} H${c+62} Z" fill="#ffe9a8"/>
+<rect x="${c-30}" y="${b-52}" width="60" height="14" rx="5" fill="#2b3036"/><ellipse cx="${c}" cy="${b-45}" rx="9" ry="5" fill="#9fb3c8"/>
+<rect x="${c-70}" y="${b-30}" width="140" height="14" rx="5" fill="#3a4148"/><rect x="${c-20}" y="${b-30}" width="40" height="13" rx="2" fill="#fff" stroke="#16303a" stroke-width="1.5"/><text x="${c}" y="${b-19}" text-anchor="middle" font-family="'Pixelify Sans',monospace" font-weight="700" font-size="11" fill="#16303a">W64</text>
+</g>`}
 function garageFront(night){
   const x=GX,w=GW,h=GH,y=BASE-h,dx=40,dy=-22,rh=h*.5,d0=x+22,d1=x+w-22,dt=y+30;
   return`<path d="M${x} ${y} H${x+w} V${BASE} H${d1} V${dt} H${d0} V${BASE} H${x} Z" fill="#f7f9f8"/><rect x="${d0-6}" y="${dt-6}" width="${d1-d0+12}" height="6" fill="#d9e2df"/><polygon points="${x+w/2},${y-rh} ${x+w/2+dx},${y-rh+dy} ${x+w+12+dx},${y+dy} ${x+w+12},${y}" fill="#206454"/><polygon points="${x-12},${y} ${x+w/2},${y-rh} ${x+w+12},${y}" fill="#2f8a78"/><rect x="${x-12}" y="${y-2}" width="${w+24}" height="6" fill="#000" opacity=".18"/><circle cx="${x+w/2}" cy="${y-rh*.45}" r="11" fill="${night?"#ffd77a":"#d5eef8"}" stroke="#fff" stroke-width="3"/><rect x="${x+w+6}" y="${y+24}" width="10" height="7" rx="2" fill="${night?"#ffd77a":"#9aa5ae"}"/>`;
@@ -124,11 +136,10 @@ function drawScene(n){
   for(let x=-680;x<2300;x+=100)g+=`<polygon points="${x},500 ${x+52},500 ${x+48},506 ${x-4},506" fill="#efe7c4" opacity=".75"/>`;
   [-560,-430,-300,-200,710,1630,1700,1780,1880,1990,2120].forEach((x,i)=>g+=tree(x,.7+(i%2)*.35,night));
   g+=house(200,270,170,["#f7f9f8","#cdd8d5","#2f8a78","#206454"],night);
-  g+=`<rect x="240" y="286" width="190" height="40" rx="8" fill="#0b2222"/><text x="335" y="314" text-anchor="middle" font-family="'Pixelify Sans',monospace" font-weight="700" font-size="24" fill="#6fe3cf">PROSPECT HQ</text>`;
+  g+=`<rect x="265" y="206" width="140" height="30" rx="7" fill="#0b2222"/><text x="335" y="228" text-anchor="middle" font-family="'Pixelify Sans',monospace" font-weight="700" font-size="18" fill="#6fe3cf">PROSPECT HQ</text>`;
   g+=garage(night);
   today.forEach((j,i)=>{g+=house(j.x-95,180,124,PAL[i%PAL.length],night)});
   today.forEach((j,i)=>{const h=124;g+=`<g id="b${i}">${badge(j.x-5,BASE-h-h*.62-8,first(j.who),j.town+" · "+t12(j.sm),false)}</g>`});
-  if(!today.length)g+=badge(1150,300,"No cleanings today","W64 stays in the garage",false);
   g+=agents()+`<g id="bubbles"></g>`+CAR+`<g id="garF">${garageFront(night)}</g>`;
   if(snow){for(let i=0;i<70;i++){g+=`<circle class="sn" style="animation-delay:-${(i*.37)%6}s" cx="${(i*173)%2800-600}" cy="140" r="${2+i%3}" fill="#fff" opacity=".85"/>`}}
   $("town").innerHTML=g;
@@ -143,7 +154,7 @@ function tick(){
   const m=minsOf(n),st=state(m),f=Math.max(0,Math.min(1,(m-st.a)/((st.b-st.a)||1))),x=st.x0+(st.x1-st.x0)*f;
   let bl=1;if(st.x0===st.x1&&st.x0===HQX)bl=0;else if(st.x0===HQX&&st.x1!==HQX)bl=Math.min(1,f/.18);else if(st.x1===HQX&&st.x0!==HQX)bl=Math.min(1,(1-f)/.18);
   const PS=.62,sc=PS+(1-PS)*bl,ty=(432-538*PS)*(1-bl),car=$("car");
-  if(car){car.setAttribute("transform","translate("+x.toFixed(1)+" "+ty.toFixed(1)+") scale("+sc.toFixed(3)+")");$("carIn").setAttribute("transform",st.x1<st.x0?"scale(-1 1)":"");$("carTag").style.display=bl<.3?"none":""}
+  if(car){car.setAttribute("transform","translate("+x.toFixed(1)+" "+ty.toFixed(1)+") scale("+sc.toFixed(3)+")");$("carIn").setAttribute("transform",st.x1<st.x0?"scale(-1 1)":"");$("carTag").style.display=bl<.3?"none":"";car.style.display=bl===0?"none":"";const cf=$("carF");if(cf)cf.style.display=bl===0?"":"none"}
   const b=$("bubbles");
   if(b){const act=st.k==="clean"?st.j:null;const id=act?act.d+act.s:"";
     if(b.getAttribute("data-k")!==id){b.setAttribute("data-k",id);b.innerHTML=act?[0,1,2,3,4].map(i=>`<circle class="bub" cx="${act.x-70+i*34}" cy="${250+(i%2)*26}" r="${10+(i%3)*4}" fill="#fff" opacity=".9" stroke="#6fe3cf" stroke-width="3" style="animation-delay:${i*.5}s"/>`).join(""):""}
@@ -180,7 +191,7 @@ function agentsTick(n,m){
   sc.setAttribute("transform","translate("+sx.toFixed(1)+" 0)");
   const sb=$("scoutBub");const st=checking?"Checking for leads…":on?"":"Zzz";
   if(sb.getAttribute("data-t")!==st){sb.setAttribute("data-t",st);sb.innerHTML=st?bubble(0,350,st):""}
-  const postWait=(DATA.alerts||[]).some(a=>a.kind==="post"), making=isPostDay(n)&&m>=389&&m<415&&!postWait;
+  const postWait=(DATA.alerts||[]).some(a=>a.kind==="post"&&(DATA.skip||[]).indexOf(a.id)<0), making=isPostDay(n)&&m>=389&&m<415&&!postWait;
   const bb=$("botBub");const bt=making?(m<400?"Researching reels…":"Making today's post…"):postWait?"Post waiting on your OK":"";
   if(bb.getAttribute("data-t")!==bt){bb.setAttribute("data-t",bt);bb.innerHTML=bt?bubble(66,350,bt):""}
   const fl=$("flash");if(fl)fl.setAttribute("r",making&&Math.floor(Date.now()/700)%3===0?14:0);
@@ -232,12 +243,11 @@ function renderNums(n){
   const mon=mondayOf(n.getDay()===0?addDays(n,1):n),js=weekJobs(mon),done=js.filter(j=>jobEnd(j)<=n);
   const mk=key(n).slice(0,7),mj=DATA.jobs.filter(j=>j.d.slice(0,7)===mk);
   $("numsTitle").textContent=wk&&n.getDay()===0?"Next week":"This week";
-  const k=key(n),nx=DATA.jobs.filter(j=>j.d>k||(j.d===k&&hm(j.s)>minsOf(n))).sort((a,b)=>(a.d+a.s<b.d+b.s?-1:1))[0];
-  let nxs="—",nxd="nothing booked";if(nx){const p=nx.d.split("-");const d=new Date(+p[0],+p[1]-1,+p[2]);nxs=t12(hm(nx.s),false);nxd=(nx.d===k?"today":DAYS[d.getDay()]+" "+d.getDate())+" · "+first(nx.who)}
-  $("nums").innerHTML=`<div class="n"><b>${n.getDay()===0?js.length:done.length+" / "+js.length}</b><span>${n.getDay()===0?"booked":"done"}</span></div><div class="n"><b>${money(sum(js))}</b><span>this week</span></div><div class="n"><b>${money(sum(mj))}</b><span>in ${MONTHS[n.getMonth()]}</span></div><div class="n"><b>${nxs}</b><span>next: ${esc(nxd)}</span></div>`;
+  const made=sum(mj.filter(j=>jobEnd(j)<=n)),tot=sum(mj),pct=tot?Math.round(made/tot*100):0;
+  $("nums").innerHTML=`<div class="n"><b>${n.getDay()===0?js.length:done.length+" / "+js.length}</b><span>${n.getDay()===0?"cleanings booked":"cleanings done"}</span></div><div class="n"><b>${money(sum(js))}</b><span>booked this week</span></div><div class="n earn"><b>${money(made)} <small>of ${money(tot)}</small></b><span>made in ${MONTHS[n.getMonth()]} so far</span><i class="eb"><i style="width:${pct}%"></i></i></div>`;
 }
 function renderCrew(n){
-  const m=minsOf(n),A=DATA.alerts||[],leads=A.filter(a=>a.kind==="lead").length,posts=A.filter(a=>a.kind==="post").length,on=m>=390&&m<1140;
+  const m=minsOf(n),sk=DATA.skip||[],A=(DATA.alerts||[]).filter(a=>sk.indexOf(a.id)<0),leads=A.filter(a=>a.kind==="lead").length,posts=A.filter(a=>a.kind==="post").length,on=m>=390&&m<1140;
   const up=DATA.updated?new Date(DATA.updated):null;
   const rows=[
     [leads?"wait":on?"on":"","Lead scout",leads?leads+" lead"+(leads>1?"s":"")+" need your OK":on?"Checks every hour at :30":"Off until 6:30 AM"],
@@ -250,7 +260,7 @@ function isPostDay(d){const k=key(d);if(["2026-12-10","2026-12-13","2026-12-15",
 function postLine(n){const m=minsOf(n);if(isPostDay(n))return m<389?"Starts 6:30 today":m<415?"Making today's post (ready ~6:50)":"Posting today";for(let i=1;i<14;i++){const d=addDays(n,i);if(isPostDay(d))return i===1?"Next post tomorrow":"Next post "+DAYS[d.getDay()]+" "+(d.getMonth()+1)+"/"+d.getDate()}return"No post scheduled"}
 function dismissed(){try{return JSON.parse(localStorage.getItem("pcs-ok")||"[]")}catch(e){return[]}}
 function renderToasts(){
-  const dz=dismissed(),A=(DATA.alerts||[]).filter(a=>dz.indexOf(String(a.id))<0).slice(0,3);
+  const dz=dismissed().concat(DATA.skip||[]),A=(DATA.alerts||[]).filter(a=>dz.indexOf(String(a.id))<0).slice(0,3);
   $("toasts").className=A.length?"toasts":"toasts calm";$("toasts").innerHTML=!A.length?`<span><b>All clear.</b> Nothing needs your OK right now.</span>`:A.map(a=>`<div class="toast ${a.kind==="post"?"post":""}"><span class="ic">${a.kind==="post"?"POST":a.kind==="lead"?"LEAD":"NOTE"}</span><div class="tx"><b>${esc(a.title)}</b><span>${esc(a.detail||"")}</span></div><button data-ok="${esc(a.id)}">OK</button></div>`).join("");
 }
 function renderAll(){const n=now();renderTabs(n);renderView();renderNums(n);renderCrew(n);renderToasts()}
@@ -281,9 +291,18 @@ function loadWx(){
 }
 
 /* ---------- data ---------- */
+const b64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+function getPass(){try{return localStorage.getItem("pcs-pass")||""}catch(e){return""}}
+function decrypt(env,pass){const te=new TextEncoder();
+  return crypto.subtle.importKey("raw",te.encode(pass),"PBKDF2",false,["deriveKey"]).then(k=>crypto.subtle.deriveKey({name:"PBKDF2",salt:b64(env.salt),iterations:env.iter||150000,hash:"SHA-256"},k,{name:"AES-GCM",length:256},false,["decrypt"])).then(key=>crypto.subtle.decrypt({name:"AES-GCM",iv:b64(env.iv)},key,b64(env.ct))).then(buf=>JSON.parse(new TextDecoder().decode(buf)))}
+let ENV=null;
+function showLock(msg){$("lock").hidden=false;$("lockMsg").textContent=msg||"";setTimeout(()=>{try{$("lockIn").focus()}catch(e){}},50)}
 function loadData(){
-  return fetch("data.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(d=>{DATA=d;DATA.jobs=DATA.jobs||[];todayKey="";sceneKey=""}).catch(()=>{});
+  return fetch("data.enc.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(env=>{ENV=env;const p=getPass();if(!p){showLock("");return}
+    return decrypt(env,p).then(d=>{DATA=d;DATA.jobs=DATA.jobs||[];todayKey="";sceneKey="";$("lock").hidden=true}).catch(()=>showLock("That password didn't work. Try again."))}).catch(()=>{});
 }
+document.addEventListener("submit",e=>{if(e.target.id!=="lockForm")return;e.preventDefault();const p=$("lockIn").value.trim();if(!p||!ENV)return;$("lockMsg").textContent="Checking…";
+  decrypt(ENV,p).then(d=>{try{localStorage.setItem("pcs-pass",p)}catch(err){}DATA=d;DATA.jobs=DATA.jobs||[];todayKey="";sceneKey="";$("lock").hidden=true;buildRoute(now());renderAll()}).catch(()=>{$("lockMsg").textContent="That password didn't work. Try again."})});
 loadData().then(()=>{buildRoute(now());renderAll();tick();setInterval(tick,DEMO?100:1000)});
 loadWx();
 setInterval(()=>loadData().then(()=>{buildRoute(now());renderAll()}),5*60000);
