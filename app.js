@@ -400,7 +400,7 @@ document.addEventListener("submit",e=>{if(e.target.id!=="lockForm")return;e.prev
 /* ---------- very low ambient music (made live in the browser, no files) ---------- */
 let AC=null,MON=(()=>{try{return localStorage.getItem("pcs-music")!=="0"}catch(e){return true}})();
 function music(){if(AC){AC.resume();return}const A=window.AudioContext||window.webkitAudioContext;if(!A)return;AC=new A();
-  const out=AC.createGain();out.gain.value=.045;const lp=AC.createBiquadFilter();lp.type="lowpass";lp.frequency.value=1400;
+  const out=AC.createGain();out.gain.value=.16;const lp=AC.createBiquadFilter();lp.type="lowpass";lp.frequency.value=1400;
   const dl=AC.createDelay();dl.delayTime.value=.42;const fb=AC.createGain();fb.gain.value=.38;dl.connect(fb);fb.connect(dl);
   out.connect(lp);lp.connect(AC.destination);out.connect(dl);dl.connect(lp);
   const F=m=>440*Math.pow(2,(m-69)/12),CH=[[48,55,64,71],[45,52,60,67],[41,48,57,64],[43,50,59,65]],PENT=[72,74,76,79,81,84];let bar=0,next=AC.currentTime+.2;
@@ -411,11 +411,18 @@ function musicBtn(){const b=$("mus");if(!b)return;b.textContent=MON?(AC&&AC.stat
 document.addEventListener("click",e=>{if(e.target.id==="mus"){MON=!MON;try{localStorage.setItem("pcs-music",MON?"1":"0")}catch(er){}if(MON)music();else if(AC)AC.suspend();setTimeout(musicBtn,150);return}if(MON){music();setTimeout(musicBtn,150)}});
 document.addEventListener("keydown",()=>{if(MON){music();setTimeout(musicBtn,150)}});
 
+/* ---------- keep the TV awake (stops the webOS clock screensaver): wake lock + a tiny live video of the office ---------- */
+let WL=null,KV=null;
+function keepAwake(){try{if(navigator.wakeLock&&!WL)navigator.wakeLock.request("screen").then(l=>{WL=l;l.addEventListener("release",()=>{WL=null})}).catch(()=>{})}catch(e){}
+  try{if(!KV&&cv.captureStream){KV=document.createElement("video");KV.muted=true;KV.playsInline=true;KV.setAttribute("playsinline","");KV.loop=true;KV.style.cssText="position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none";KV.srcObject=cv.captureStream(2);document.body.appendChild(KV)}if(KV&&KV.paused)KV.play().catch(()=>{})}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)keepAwake()});
+["click","keydown"].forEach(ev=>document.addEventListener(ev,keepAwake));
+
 /* ---------- start ---------- */
 cv=$("office");ctx=cv.getContext("2d");resize();settle(now());
 window.addEventListener("resize",resize);if(window.ResizeObserver)new ResizeObserver(resize).observe(cv);
 let last=0;(function loop(ts){requestAnimationFrame(loop);if(ts-last<40)return;last=ts;try{frame()}catch(err){console.error(err)}})(0);
-renderAll();loadData();loadWx();if(MON){try{music()}catch(e){}}setTimeout(musicBtn,800);
+renderAll();loadData();loadWx();if(MON){try{music()}catch(e){}}setTimeout(musicBtn,800);keepAwake();setInterval(keepAwake,60000);
 setInterval(()=>{const n=now();renderClock(n);renderNext(n);renderNums(n);if(tab==="today")renderView()},FAST>1?1000:15000);
 setInterval(()=>{if(Date.now()-touched<120000)return;tab=TABS[(TABS.findIndex(x=>x[0]===tab)+1)%TABS.length][0];renderTabs();renderView()},25000);
 setInterval(()=>loadData(),5*60000);setInterval(loadWx,30*60000);setTimeout(()=>location.reload(),4*3600000);
