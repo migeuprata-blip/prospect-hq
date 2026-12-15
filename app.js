@@ -43,20 +43,20 @@ function isPostDay(d){const k=key(d);if(REEL_SKIP.indexOf(k)>=0)return false;con
 function at(d,h,m){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setHours(h,m,0,0);return x}
 function nextDaily(n,h,m,ok){for(let i=0;i<45;i++){const d=at(addDays(n,i),h,m);if(d>n&&(!ok||ok(d)))return d}return null}
 function inWin(n,h,m,len,ok){const s=at(n,h,m);return n>=s&&n<new Date(s.getTime()+len*60000)&&(!ok||ok(s))}
-function nextEvery(n,step,h0,h1){let d=new Date(n.getTime());d.setSeconds(0,0);d.setMinutes(Math.floor(d.getMinutes()/step)*step+step);
-  for(let i=0;i<400;i++){const h=d.getHours();if(h>=h0&&(h<h1||(h===h1&&d.getMinutes()===0)))return d;d=new Date(d.getTime()+step*60000)}return null}
-function everyActive(n,step,h0,h1,len){const m=minsOf(n);return m>=h0*60&&m<h1*60+len&&(m%step)<len}
+function nextEvery(n,step,h0,h1,off){off=off||0;let d=new Date(n.getTime()-off*60000);d.setSeconds(0,0);d.setMinutes(Math.floor(d.getMinutes()/step)*step+step);d=new Date(d.getTime()+off*60000);
+  for(let i=0;i<400;i++){const m=d.getHours()*60+d.getMinutes();if(m>=h0*60+off&&m<=h1*60+(off?off-60:0))return d;d=new Date(d.getTime()+step*60000)}return null}
+function everyActive(n,step,h0,h1,len,off){off=off||0;const m=minsOf(n);return m>=h0*60+off&&m<h1*60+off+len&&((m-off)%step+step)%step<len}
 const dow=a=>d=>a.indexOf(d.getDay())>=0;
 const RUNS=[
- {bot:"b1",name:"Lead Alert",job:"Ava calls + Gmail/Wix leads → WhatsApp",next:n=>nextEvery(n,15,8,21),act:n=>everyActive(n,15,8,21,2),doing:"Checking new leads…"},
- {bot:"b2",name:"Reels",job:"Drafts a reel or photo post",next:n=>nextDaily(n,6,30,isPostDay),act:n=>inWin(n,6,30,20,isPostDay),doing:"Drafting a post…"},
- {bot:"b3",name:"Partner Outreach",job:"5 drafts to realtors, landlords, movers",next:n=>nextDaily(n,16,0,dow([2])),act:n=>inWin(n,16,0,20,dow([2])),doing:"Writing 5 partner drafts…"},
- {bot:"b4",name:"Quote Follow-up",job:"Flags 3-day-old quotes, ready text",next:n=>nextDaily(n,9,0),act:n=>inWin(n,9,0,10),doing:"Checking old quotes…"},
- {bot:"b5",name:"Review Seeker",job:"Drafts review asks after cleans",next:n=>nextDaily(n,10,0,dow([2,6])),act:n=>inWin(n,10,0,15,dow([2,6])),doing:"Drafting review asks…"},
- {bot:"b6",name:"Google Page",job:"Weekly post Wed + hourly review watch",next:n=>{const a=nextDaily(n,10,0,dow([3])),b=nextEvery(n,60,8,21);return a&&b?(a<b?a:b):a||b},
-  act:n=>inWin(n,10,0,15,dow([3]))||everyActive(n,60,8,21,2),doing:n=>inWin(n,10,0,15,dow([3]))?"Drafting weekly Google post…":"Watching for new reviews…"},
- {bot:"maple",name:"Weekly recap",job:"Maple sends the week's numbers",next:n=>nextDaily(n,15,15,dow([5])),act:n=>inWin(n,15,15,15,dow([5])),doing:"Writing weekly recap…"},
- {bot:"maple",name:"ZenMaid sync",job:"Maple pulls fresh numbers",next:n=>nextDaily(n,7,45),act:n=>inWin(n,7,45,10),doing:"Syncing ZenMaid…"}
+ {bot:"b1",name:"Lead Alert",job:"Checks new leads",next:n=>nextEvery(n,15,8,21),act:n=>everyActive(n,15,8,21,2),doing:"Checking new leads…"},
+ {bot:"b2",name:"Reels",job:"Drafts a reel/post",next:n=>nextDaily(n,6,30,isPostDay),act:n=>inWin(n,6,30,20,isPostDay),doing:"Drafting a post…"},
+ {bot:"b3",name:"Partner Outreach",job:"5 partner drafts",next:n=>nextDaily(n,16,0,dow([2])),act:n=>inWin(n,16,0,20,dow([2])),doing:"Writing 5 partner drafts…"},
+ {bot:"b4",name:"Quote Follow-up",job:"Chases old quotes",next:n=>nextDaily(n,9,0),act:n=>inWin(n,9,0,10),doing:"Checking old quotes…"},
+ {bot:"b5",name:"Review Seeker",job:"Asks for reviews",next:n=>nextDaily(n,10,0,dow([2,6])),act:n=>inWin(n,10,0,15,dow([2,6])),doing:"Drafting review asks…"},
+ {bot:"b6",name:"Google Page",job:"Posts + review watch",next:n=>{const a=nextDaily(n,10,0,dow([3])),b=nextEvery(n,60,8,21,50);return a&&b?(a<b?a:b):a||b},
+  act:n=>inWin(n,10,0,15,dow([3]))||everyActive(n,60,8,21,2,50),doing:n=>inWin(n,10,0,15,dow([3]))?"Drafting weekly Google post…":"Watching for new reviews…"},
+ {bot:"maple",name:"Weekly recap",job:"Week's numbers",next:n=>nextDaily(n,15,15,dow([5])),act:n=>inWin(n,15,15,15,dow([5])),doing:"Writing weekly recap…"},
+ {bot:"maple",name:"ZenMaid sync",job:"Fresh numbers",next:n=>nextDaily(n,7,45),act:n=>inWin(n,7,45,10),doing:"Syncing ZenMaid…"}
 ];
 const CAST=[
  {id:"miguel",name:"Miguel",kind:"human",col:"#0b3b5c",dark:"#062338",acc:"#ffd257",skin:"#c98d5f",hair:"#22160e"},
@@ -359,8 +359,9 @@ function renderNums(n){
    `<div class="n"><b>${money(sum(md))} <small>of ${money(sum(mj))}</small></b><span>${MONTHS[n.getMonth()]} so far</span><i class="eb"><i style="width:${pct(sum(md),sum(mj))}%"></i></i></div>`+
    `<div class="n g"><b>${rev} <small>of ${goal} ★${(+g.stars||5).toFixed(1)}</small></b><span>Google reviews</span><i class="eb gold"><i style="width:${pct(rev,goal)}%"></i></i></div>`}
 const ORDER=["b2","b1","b3","b4","b5","b6"];
-function renderNext(n){const rows=[{name:"Ava",job:"Answers missed calls instantly",bot:"ava",ava:1}].concat(ORDER.map(b=>RUNS.filter(r=>r.bot===b)[0]),RUNS.filter(r=>r.name==="Weekly recap"),RUNS.filter(r=>r.name==="ZenMaid sync"));
-  $("next").innerHTML=rows.map(r=>{const c=CASTBY[r.bot],d=r.ava?null:r.next(n),act=r.ava||r.act(n);return`<div class="nx${act?" live":""}" style="--c:${c.col}"><i></i><b>${esc(r.name)}</b><span class="jb">${esc(r.job)}</span><span class="wh">${r.ava?"24/7":esc(when(d,n))}</span><span class="cd">${r.ava?"live":act?"running":esc(cd(d,n))}</span></div>`}).join("")}
+function renderNext(n){const rows=[{name:"Ava",job:"Answers missed calls",bot:"ava",ava:1}].concat(ORDER.map(b=>RUNS.filter(r=>r.bot===b)[0]),RUNS.filter(r=>r.name==="Weekly recap"),RUNS.filter(r=>r.name==="ZenMaid sync"));
+  let soon=null;rows.forEach(r=>{if(r.ava||r.act(n))return;const d=r.next(n);if(d&&(!soon||d<soon.d))soon={r:r,d:d}});
+  $("next").innerHTML=rows.map(r=>{const c=CASTBY[r.bot],d=r.ava?null:r.next(n),act=r.ava||r.act(n);return`<div class="nx${act?" live":""}${soon&&soon.r===r?" soon":""}" style="--c:${c.col}"><i></i><b>${esc(r.name)}</b><span class="jb">${esc(r.job)}</span><span class="wh">${r.ava?"24/7":esc(when(d,n))}</span><span class="cd">${r.ava?"live":act?"running":esc(cd(d,n))}</span></div>`}).join("")}
 function renderToasts(){const A=alerts().slice(0,2);
   $("toasts").innerHTML=A.length?A.map(a=>`<div class="toast${a.kind==="post"?" post":""}"><span class="ic">${a.kind==="post"?"POST":a.kind==="lead"?"LEAD":"NOTE"}</span><div class="tx"><b>${esc(a.title)}</b><span>${esc(a.detail||"")}</span></div><button data-ok="${esc(a.id)}">OK</button></div>`).join(""):`<div class="calm"><b>All clear.</b> Nothing needs your OK.</div>`}
 function renderClock(n){$("time").textContent=(n.getHours()%12||12)+":"+pad(n.getMinutes());$("date").innerHTML=esc(LDAYS[n.getDay()])+"<small>"+esc(MONTHS[n.getMonth()]+" "+n.getDate())+"</small>"}
