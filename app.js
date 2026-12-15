@@ -274,11 +274,12 @@ function renderNums(n){
   const mk=key(n).slice(0,7),mj=(DATA.jobs||[]).filter(j=>j.d.slice(0,7)===mk),md=mj.filter(j=>jobEnd(j)<=n);
   const g=DATA.google||{},rev=+g.reviews||68,goal=+g.goal||100,pct=(a,b)=>b?Math.min(100,Math.round(a/b*100)):0;
   $("nums").innerHTML=
-   `<div class="n"><b>${money(sum(wd))} <small>of ${money(sum(wj))}</small></b><span>made this week · ${wd.length} of ${wj.length} cleanings</span><i class="eb"><i style="width:${pct(sum(wd),sum(wj))}%"></i></i></div>`+
-   `<div class="n"><b>${money(sum(md))} <small>of ${money(sum(mj))}</small></b><span>made in ${MONTHS[n.getMonth()]} so far</span><i class="eb"><i style="width:${pct(sum(md),sum(mj))}%"></i></i></div>`+
-   `<div class="n"><b>${rev} <small>of ${goal} ★${(+g.stars||5).toFixed(1)}</small></b><span>Google reviews</span><i class="eb gold"><i style="width:${pct(rev,goal)}%"></i></i></div>`}
-function renderNext(n){const rows=RUNS.map(r=>({r:r,d:r.next(n),act:r.act(n)})).sort((a,b)=>(b.act-a.act)||((a.d||0)-(b.d||0)));
-  $("next").innerHTML=rows.map(x=>{const c=CASTBY[x.r.bot];return`<div class="nx${x.act?" live":""}" style="--c:${c.col}"><i></i><b>${esc(x.r.name)}</b><span class="jb">${esc(x.r.job)}</span><span class="wh">${esc(when(x.d,n))}</span><span class="cd">${x.act?"running":esc(cd(x.d,n))}</span></div>`}).join("")}
+   `<div class="n"><b>${money(sum(wd))} <small>of ${money(sum(wj))}</small></b><span>this week · ${wd.length}/${wj.length} cleanings</span><i class="eb"><i style="width:${pct(sum(wd),sum(wj))}%"></i></i></div>`+
+   `<div class="n"><b>${money(sum(md))} <small>of ${money(sum(mj))}</small></b><span>${MONTHS[n.getMonth()]} so far</span><i class="eb"><i style="width:${pct(sum(md),sum(mj))}%"></i></i></div>`+
+   `<div class="n g"><b>${rev} <small>of ${goal} ★${(+g.stars||5).toFixed(1)}</small></b><span>Google reviews</span><i class="eb gold"><i style="width:${pct(rev,goal)}%"></i></i></div>`}
+const ORDER=["b2","b1","b3","b4","b5","b6"];
+function renderNext(n){const rows=[{name:"Ava",job:"Answers missed calls instantly",bot:"ava",ava:1}].concat(ORDER.map(b=>RUNS.filter(r=>r.bot===b)[0]),RUNS.filter(r=>r.name==="Weekly recap"),RUNS.filter(r=>r.name==="ZenMaid sync"));
+  $("next").innerHTML=rows.map(r=>{const c=CASTBY[r.bot],d=r.ava?null:r.next(n),act=r.ava||r.act(n);return`<div class="nx${act?" live":""}" style="--c:${c.col}"><i></i><b>${esc(r.name)}</b><span class="jb">${esc(r.job)}</span><span class="wh">${r.ava?"24/7":esc(when(d,n))}</span><span class="cd">${r.ava?"live":act?"running":esc(cd(d,n))}</span></div>`}).join("")}
 function renderToasts(){const A=alerts().slice(0,2);
   $("toasts").innerHTML=A.length?A.map(a=>`<div class="toast${a.kind==="post"?" post":""}"><span class="ic">${a.kind==="post"?"POST":a.kind==="lead"?"LEAD":"NOTE"}</span><div class="tx"><b>${esc(a.title)}</b><span>${esc(a.detail||"")}</span></div><button data-ok="${esc(a.id)}">OK</button></div>`).join(""):`<div class="calm"><b>All clear.</b> Nothing needs your OK.</div>`}
 function renderClock(n){$("time").textContent=(n.getHours()%12||12)+":"+pad(n.getMinutes());$("date").innerHTML=esc(LDAYS[n.getDay()])+"<small>"+esc(MONTHS[n.getMonth()]+" "+n.getDate())+"</small>"}
