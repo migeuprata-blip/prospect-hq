@@ -1,7 +1,8 @@
 {
-/* Prospect Cleaning HQ: TV display, "Bot Office" (cozy pixel RPG style).
-   Top: a top-down office where every bot has a desk and walks around. Bottom: Today/Week/Month, weather, numbers, bots next up.
-   Data: data.enc.json (ZenMaid schedule + alerts, AES-GCM, password kept on the TV), weather from Open-Meteo. */
+/* Prospect HQ TV display engine, "Bot Office" (cozy pixel RPG style). Shared by Cleaning + Painting.
+   Everything company-specific (brand, rooms, bots, schedules, words) lives in config.js (window.HQ).
+   Data: data.enc.json (AES-GCM, password kept on the TV). Accepts either {jobs:[...]} or Maple's
+   aggregate feed {office:{synced,week,lastWeek,month,google,alerts}}. Weather from Open-Meteo. */
 const LAT=42.49,LON=-71.52;
 let DATA={updated:"",jobs:[],alerts:[]};
 let WX=null;
@@ -34,12 +35,17 @@ function jobStart(j){const d=parseKey(j.d);d.setMinutes(hm(j.s));return d}
 function jobEnd(j){const d=parseKey(j.d);d.setMinutes(hm(j.e));return d}
 function weekJobs(mon){const ks=[];for(let i=0;i<6;i++)ks.push(key(addDays(mon,i)));return(DATA.jobs||[]).filter(j=>ks.indexOf(j.d)>=0)}
 const sum=a=>a.reduce((s,j)=>s+(+j.price||0),0);
+/* aggregate feed (Maple's bot-office-feed.json): per-day counts + amounts, no customer details */
+function aggDay(k){const A=DATA.agg;if(!A)return null;const ds=[].concat((A.week&&A.week.days)||[],(A.month&&A.month.days)||[]);
+  const r=ds.filter(x=>x.d===k&&+x.jobs>0);return r.length?r[0]:null}
+function aggDays(){const A=DATA.agg;if(!A)return[];const m={};[].concat((A.month&&A.month.days)||[],(A.week&&A.week.days)||[]).forEach(x=>{if(+x.jobs>0)m[x.d]=Object.assign({},m[x.d]||{},x)});return Object.keys(m).sort().map(k=>m[k])}
+const aggMode=()=>!!DATA.agg&&!(DATA.jobs||[]).length;
+const nWord=n=>n+" "+(n===1?WORD.one:WORD.plural);
 function outNow(n){/* Miguel + W64 are out from 30 min before a clean until 30 min after */
   return jobsOn(key(n)).filter(j=>n>=new Date(jobStart(j)-30*60000)&&n<new Date(jobEnd(j).getTime()+30*60000))[0]||null}
 
 /* ---------- bot schedules ---------- */
-const REEL_SKIP=["2026-12-29","2027-01-03","2027-01-07"],REEL_ANCHOR=new Date(2026,11,14);
-function isPostDay(d){const k=key(d);if(REEL_SKIP.indexOf(k)>=0)return false;const diff=Math.round((parseKey(k)-REEL_ANCHOR)/864e5);return diff>=0&&diff%2===0}
+function everyOther(anchor,skip){const A=parseKey(anchor);skip=skip||[];return d=>{const k=key(d);if(skip.indexOf(k)>=0)return false;const diff=Math.round((parseKey(k)-A)/864e5);return diff>=0&&diff%2===0}}
 function at(d,h,m){const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setHours(h,m,0,0);return x}
 function nextDaily(n,h,m,ok){for(let i=0;i<45;i++){const d=at(addDays(n,i),h,m);if(d>n&&(!ok||ok(d)))return d}return null}
 function inWin(n,h,m,len,ok){const s=at(n,h,m);return n>=s&&n<new Date(s.getTime()+len*60000)&&(!ok||ok(s))}
@@ -47,64 +53,41 @@ function nextEvery(n,step,h0,h1,off){off=off||0;let d=new Date(n.getTime()-off*6
   for(let i=0;i<400;i++){const m=d.getHours()*60+d.getMinutes();if(m>=h0*60+off&&m<=h1*60+(off?off-60:0))return d;d=new Date(d.getTime()+step*60000)}return null}
 function everyActive(n,step,h0,h1,len,off){off=off||0;const m=minsOf(n);return m>=h0*60+off&&m<h1*60+off+len&&((m-off)%step+step)%step<len}
 const dow=a=>d=>a.indexOf(d.getDay())>=0;
-const RUNS=[
- {bot:"b1",name:"Lead Alert",job:"Checks new leads",next:n=>nextEvery(n,15,8,21),act:n=>everyActive(n,15,8,21,2),doing:"Checking new leads…"},
- {bot:"b2",name:"Reels",job:"Drafts a reel/post",next:n=>nextDaily(n,6,30,isPostDay),act:n=>inWin(n,6,30,20,isPostDay),doing:"Drafting a post…"},
- {bot:"b3",name:"Partner Outreach",job:"5 partner drafts",next:n=>nextDaily(n,16,0,dow([2])),act:n=>inWin(n,16,0,20,dow([2])),doing:"Writing 5 partner drafts…"},
- {bot:"b4",name:"Quote Follow-up",job:"Chases old quotes",next:n=>nextDaily(n,9,0),act:n=>inWin(n,9,0,10),doing:"Checking old quotes…"},
- {bot:"b5",name:"Review Seeker",job:"Asks for reviews",next:n=>nextDaily(n,10,0,dow([2,6])),act:n=>inWin(n,10,0,15,dow([2,6])),doing:"Drafting review asks…"},
- {bot:"b6",name:"Google Page",job:"Posts + review watch",next:n=>{const a=nextDaily(n,10,0,dow([3])),b=nextEvery(n,60,8,21,50);return a&&b?(a<b?a:b):a||b},
-  act:n=>inWin(n,10,0,15,dow([3]))||everyActive(n,60,8,21,2,50),doing:n=>inWin(n,10,0,15,dow([3]))?"Drafting weekly Google post…":"Watching for new reviews…"},
- {bot:"maple",name:"Weekly recap",job:"Week's numbers",next:n=>nextDaily(n,15,15,dow([5])),act:n=>inWin(n,15,15,15,dow([5])),doing:"Writing weekly recap…"},
- {bot:"maple",name:"ZenMaid sync",job:"Fresh numbers",next:n=>nextDaily(n,7,45),act:n=>inWin(n,7,45,10),doing:"Syncing ZenMaid…"}
-];
-const CAST=[
- {id:"miguel",name:"Miguel",kind:"human",col:"#0b3b5c",dark:"#062338",acc:"#ffd257",skin:"#c98d5f",hair:"#22160e"},
- {id:"maple",name:"Maple",kind:"bot",col:"#d9472b",dark:"#8f2814",acc:"#ffb347"},
- {id:"claude",name:"Claude",kind:"bot",col:"#d97757",dark:"#94452b",acc:"#ffe0c2"},
- {id:"ava",name:"Ava",kind:"bot",col:"#ff6fa8",dark:"#b8306d",acc:"#ffe3ee",prop:"headset"},
- {id:"b1",name:"Lead Alert",kind:"bot",col:"#f5a524",dark:"#a8690a",acc:"#fff1c9"},
- {id:"b2",name:"Reels",kind:"bot",col:"#ff6b57",dark:"#b33a28",acc:"#ffe1db",prop:"cam"},
- {id:"b3",name:"Partner Outreach",kind:"bot",col:"#e8c13f",dark:"#9c7e12",acc:"#fff6d6"},
- {id:"b4",name:"Quote Follow-up",kind:"bot",col:"#3fc6b0",dark:"#1d7c6d",acc:"#d9f5ef"},
- {id:"b5",name:"Review Seeker",kind:"bot",col:"#a77bff",dark:"#6440c4",acc:"#ece3ff"},
- {id:"b6",name:"Google Page",kind:"bot",col:"#4285f4",dark:"#1f56b3",acc:"#dbe7fd"}
-];
+const CFG=window.HQ({nextDaily,nextEvery,inWin,everyActive,dow,everyOther,at});
+const RUNS=CFG.runs,CAST=CFG.cast,WORD=CFG.words;
 const CASTBY={};CAST.forEach(c=>CASTBY[c.id]=c);
 function cd(d,n){if(!d)return"";const ms=d-n;if(ms<60000)return"now";const m=Math.round(ms/60000);if(m<60)return"in "+m+"m";const h=Math.floor(m/60),mm=m%60;if(h<24)return"in "+h+"h "+pad(mm)+"m";const dd=Math.floor(h/24);return"in "+dd+"d "+(h%24)+"h"}
 function when(d,n){if(!d)return"";const a=key(n),b=key(d);if(a===b)return t12(d);if(key(addDays(n,1))===b)return"Tmrw "+t12(d);return DAYS[d.getDay()]+" "+t12(d)}
-function okd(){try{return JSON.parse(localStorage.getItem("pcs-ok")||"[]")}catch(e){return[]}}
+function okd(){try{return JSON.parse(localStorage.getItem(CFG.store+"-ok")||"[]")}catch(e){return[]}}
 function alerts(){const dz=okd().concat(DATA.skip||[]);return(DATA.alerts||[]).filter(a=>dz.indexOf(String(a.id))<0)}
 const nightAt=n=>{const m=minsOf(n);return m<6*60+15||m>=21*60+10};
 function agentState(id,n){
   const night=nightAt(n),A=alerts();
-  if(id==="ava")return{mode:"work",text:"Answering calls 24/7",chip:"24/7",always:1};
-  if(id==="miguel"){const o=outNow(n);if(o)return{mode:"out",text:"Out cleaning · "+(o.town||""),chip:"out"};
+  const C=CASTBY[id];
+  if(C.soon)return{mode:"sleep",text:C.soon,chip:"soon"};
+  if(id==="ava")return{mode:"work",text:CFG.avaText||"Answering calls 24/7",chip:"24/7",always:1};
+  if(id==="miguel"){const o=outNow(n);if(o)return{mode:"out",text:WORD.out+(o.town?" · "+o.town:""),chip:"out"};
     if(A.length)return{mode:"idle",text:A.length+" need"+(A.length>1?"":"s")+" your OK",chip:"OK?",flag:1};
     return{mode:night?"sleep":"idle",text:night?"Off for the night":"Approves everything",chip:"Owner"}}
   if(id==="claude")return{mode:night?"sleep":"idle",text:night?"Workshop closed":"Workshop · on call",chip:"IT"};
   if(id==="maple"){const r=RUNS.filter(r=>r.bot==="maple"&&r.act(n))[0];if(r)return{mode:"work",text:r.doing,chip:"now"};
     const busy=RUNS.filter(r=>r.bot!=="maple"&&r.act(n)).map(r=>r.name);
-    return{mode:night?"sleep":"idle",text:busy.length?"Watching "+busy[0]:night?"Resting till 7:45 AM":"Running all the bots",chip:"HQ"}}
-  const r=RUNS.filter(r=>r.bot===id)[0],nx=r.next(n),kind={b1:"lead",b2:"post",b6:"review"}[id];
-  if(kind&&A.some(a=>a.kind===kind))return{mode:"wait",text:"Draft needs your OK",chip:"OK?"};
+    return{mode:night?"sleep":"idle",text:busy.length?"Watching "+busy[0]:night?"Resting till morning":"Running all the bots",chip:"HQ"}}
+  const r=RUNS.filter(r=>r.bot===id)[0];if(!r)return{mode:night?"sleep":"idle",text:"",chip:""};
+  const nx=r.next(n),kind=(CFG.alertKind||{})[id];
+  if(A.some(a=>a.bot===id||(kind&&a.kind===kind&&!a.bot)))return{mode:"wait",text:"Draft needs your OK",chip:"OK?"};
   if(r.act(n))return{mode:"work",text:typeof r.doing==="function"?r.doing(n):r.doing,chip:"now"};
   if(night&&!(nx&&nx-n<45*60000))return{mode:"sleep",text:"Asleep · next "+when(nx,n),chip:cd(nx,n).replace("in ","")};
   return{mode:"idle",text:"Next run "+when(nx,n),chip:cd(nx,n).replace("in ","")};
 }
 
-/* ---------- the office floor plan (30 x 10 tiles) ---------- */
-const PR=[
- {id:"corner",x0:0,x1:6,y0:0,y1:4.2,who:"miguel",label:"Miguel"},{id:"hq",x0:6,x1:10.5,y0:0,y1:4.2,who:"maple",label:"HQ · Maple"},
- {id:"workshop",x0:10.5,x1:15,y0:0,y1:4.2,who:"claude",label:"Workshop"},{id:"call",x0:15,x1:19.5,y0:0,y1:4.2,who:"ava",label:"Call center"},
- {id:"studio",x0:19.5,x1:24,y0:0,y1:4.2,who:"b2",label:"Studio"},{id:"garage",x0:24,x1:30,y0:0,y1:4.2,label:"W64 parking"},
- {id:"r1",x0:0,x1:4.5,y0:5.4,y1:10,who:"b1",label:"Lead Alert"},{id:"r3",x0:4.5,x1:9,y0:5.4,y1:10,who:"b3",label:"Outreach"},
- {id:"r4",x0:9,x1:13.5,y0:5.4,y1:10,who:"b4",label:"Quote Follow-up"},{id:"r5",x0:13.5,x1:18,y0:5.4,y1:10,who:"b5",label:"Review Seeker"},
- {id:"r6",x0:18,x1:22.5,y0:5.4,y1:10,who:"b6",label:"Google Page"},{id:"kitchen",x0:22.5,x1:26.5,y0:5.4,y1:10,label:"Kitchen"},
- {id:"lounge",x0:26.5,x1:30,y0:5.4,y1:10,label:"Lounge"}];
+/* ---------- the office floor plan (30 x 10 tiles), from config ---------- */
+const PR=CFG.rooms,RM={};PR.forEach(r=>RM[r.id]=r);
 const HALL=4.8;
-const SPOTS={coffee:{x:23.6,y:6.5},printer:{x:25.6,y:6.5},plant:{x:14.4,y:4.8},water:{x:9.9,y:4.5},mdoor:{x:4.5,y:4.5},sofa:{x:28.2,y:7.6},tree:{x:27.3,y:6.6}};
+const SPOTS=Object.assign({},CFG.spots);
 PR.forEach(r=>{if(r.who)SPOTS[r.who]={x:(r.x0+r.x1)/2-.45,y:r.y0===0?2.4:7.3,app:1.1,seat:1}});
+CAST.forEach(c=>{if(!SPOTS[c.id])console.warn("no desk for",c.id)});
+const ERRANDS=Object.keys(CFG.spots);
 
 /* ---------- simulation: who walks where ---------- */
 let rs=42;const rand=()=>{rs=(rs*1664525+1013904223)>>>0;return rs/4294967296};
@@ -118,9 +101,9 @@ function decide(n,t){AG.forEach(a=>{const id=a.c.id,st=agentState(id,n);a.st=st;
   let tgt=id,pose=st.mode==="work"?"type":st.mode==="sleep"?"sleep":"sit";
   if(id==="claude"&&st.mode==="idle")pose=(Math.floor(t/9+a.seed)%3===0)?"type":"sit";
   if(st.mode==="wait"){tgt="mdoor";pose="stand"}
-  else if(st.mode==="idle"&&id!=="ava"){
+  else if(st.mode==="idle"&&id!=="ava"&&!CASTBY[id].soon){
     if(a.errand&&t<a.errUntil){tgt=a.errand;pose="stand"}
-    else{a.errand=null;if(a.at===id&&!a.path.length&&rand()<(id==="miguel"?.006:.01)){const E=["coffee","printer","plant","water","mdoor","sofa","tree"].filter(e=>!(e==="mdoor"&&id==="miguel"));a.errand=E[Math.floor(rand()*E.length)];a.errUntil=t+999;tgt=a.errand;pose="stand"}}}
+    else{a.errand=null;if(a.at===id&&!a.path.length&&rand()<(id==="miguel"?.006:.01)){const E=ERRANDS.filter(e=>!(e==="mdoor"&&id==="miguel"));a.errand=E[Math.floor(rand()*E.length)];a.errUntil=t+999;tgt=a.errand;pose="stand"}}}
   if(tgt!==a.target)route(a,tgt);a.goal=pose})}
 function step(dt,t){AG.forEach(a=>{if(!a.path.length){a.pose=a.goal;if(a.at!==a.target){a.at=a.target;if(a.errand&&a.target===a.errand)a.errUntil=t+4+((a.seed*13)%5)}return}
   const p=a.path[0],dx=p.x-a.x,dy=p.y-a.y,dist=Math.hypot(dx,dy),mv=1.8*dt;a.pose="walk";a.walkT+=dt;
@@ -148,7 +131,7 @@ function leaf(c,x,y,s,rot,col,OL,lw){/* maple leaf, centered, s = half-height */
   c.fillStyle=col;c.fill();c.lineWidth=lw;c.strokeStyle=OL;c.stroke();c.beginPath();c.moveTo(0,s*.42);c.lineTo(0,s*.85);c.stroke();c.restore()}
 /* characters: chunky but rounded, outlined so they read from across the room; every bot has its own build */
 function person(c,x,fy,h,a,t,dec){
-  const C=a.c,id=C.id,pose=a.pose,sl=pose==="sleep",ty=pose==="type",wk=pose==="walk",sit=pose==="sit"||ty||sl;
+  const C=a.c,pose=a.pose;let id=C.id;const sl=pose==="sleep",ty=pose==="type",wk=pose==="walk",sit=pose==="sit"||ty||sl;
   const OL="#2a1d12",lw=Math.max(2,h*.035),blink=!sl&&((t+a.seed)%4.3)<.14;
   const bob=wk?Math.abs(Math.sin(a.walkT*8))*h*.03:0,y=fy-bob;
   const S=(col)=>{c.fillStyle=col;c.fill();c.lineWidth=lw;c.strokeStyle=OL;c.stroke()};
@@ -210,15 +193,18 @@ function person(c,x,fy,h,a,t,dec){
 
   /* ---- the robots: shared body, each with its own head + gadget ---- */
   const lc=C.dark,dk=C.dark,col=C.col,eye=a.st.mode==="work"?"#7ff7e3":"#bfe9ff";
-  const wheels=id==="b4"||id==="b6";
+  id=C.style||id;
+  const wheels=id==="b4"||id==="b6"||id==="fc";
   if(wheels){rr(c,x-h*.2,y-h*.12,h*.4,h*.1,h*.05);S("#3a3d42");[-1,0,1].forEach(k=>{circ(x+k*h*.12,y-h*.04,h*.045);S("#6b7178")})}
   else if(!sit){rr(c,x-h*.15,y-h*.16+lg,h*.12,h*.16-lg,h*.04);S(lc);rr(c,x+h*.03,y-h*.16-lg,h*.12,h*.16+lg,h*.04);S(lc)}
   else{rr(c,x-h*.15,y-h*.16,h*.12,h*.1,h*.04);S(lc);rr(c,x+h*.03,y-h*.16,h*.12,h*.1,h*.04);S(lc)}
   rr(c,x-h*.29,y-h*.42+ar,h*.1,h*.22,h*.05);S(dk);rr(c,x+h*.19,y-h*.42-ar,h*.1,h*.22,h*.05);S(dk);
-  const bodyR={ava:h*.16,b1:h*.06,b2:h*.08,b3:h*.04,b4:h*.14,b5:h*.12,b6:h*.1}[id]||h*.1;
+  const bodyR={ava:h*.16,b1:h*.06,b2:h*.08,b3:h*.04,b4:h*.14,b5:h*.12,b6:h*.1,inv:h*.03,info:h*.12,fc:h*.15,est:h*.05}[id]||h*.1;
   rr(c,x-h*.22,y-h*.46,h*.44,h*.33,bodyR);S(col);
   if(id==="b3"){rr(c,x-h*.11,y-h*.38,h*.22,h*.14,h*.02);S("#fff8e8");c.strokeStyle=OL;c.lineWidth=lw*.7;c.beginPath();c.moveTo(x-h*.11,y-h*.38);c.lineTo(x,y-h*.3);c.lineTo(x+h*.11,y-h*.38);c.stroke()}
   else if(id==="b5"){c.fillStyle="#ffd257";star(c,x,y-h*.3,h*.07);c.fill();c.lineWidth=lw*.7;c.strokeStyle=OL;c.stroke()}
+  else if(id==="inv"){c.fillStyle="#1f6b2e";c.font=`900 ${h*.2}px Outfit,sans-serif`;c.textAlign="center";c.textBaseline="middle";c.fillText("$",x,y-h*.3)}
+  else if(id==="info"){circ(x,y-h*.3,h*.07);S("#fff8e8");c.fillStyle=OL;c.font=`900 ${h*.1}px Outfit,sans-serif`;c.textAlign="center";c.textBaseline="middle";c.fillText("i",x,y-h*.3)}
   else{rr(c,x-h*.06,y-h*.37,h*.12,h*.08,h*.03);c.fillStyle=ty?(Math.floor(t*6)%2?C.acc:"#fff"):mix(dk,"#000000",.2);c.fill()}
   const hy=y-h*.47+(sl?h*.04:0);
   if(id==="b2"){/* Reels: a camera for a head */
@@ -248,6 +234,24 @@ function person(c,x,fy,h,a,t,dec){
     circ(x,hy-h*.2,h*.25);S(col);rr(c,x-h*.17,hy-h*.27,h*.34,h*.14,h*.07);c.fillStyle="#18202b";c.fill();
     if(sl)[-1,1].forEach(k=>R(c,x+k*h*.07-h*.04,hy-h*.2,h*.08,h*.02,"#4f5d6a"));else if(!blink)[-1,1].forEach(k=>{circ(x+k*h*.07,hy-h*.2,h*.035);c.fillStyle=eye;c.fill()});
     ["#4285f4","#ea4335","#fbbc05","#34a853"].forEach((cc,i)=>{circ(x-h*.09+i*h*.06,hy-h*.36,h*.025);c.fillStyle=cc;c.fill()});
+  }else if(id==="inv"){/* Invoice Manager: receipt-roll head */
+    rr(c,x-h*.24,hy-h*.4,h*.48,h*.4,h*.04);S(col);rr(c,x-h*.17,hy-h*.33,h*.34,h*.2,h*.03);c.fillStyle="#18202b";c.fill();
+    if(sl)[-1,1].forEach(k=>R(c,x+k*h*.07-h*.04,hy-h*.23,h*.08,h*.02,"#4f5d6a"));else if(!blink)[-1,1].forEach(k=>{rr(c,x+k*h*.07-h*.03,hy-h*.27,h*.06,h*.08,h*.02);c.fillStyle=eye;c.fill()});
+    const pl=a.st.mode==="work"?h*(.12+.05*Math.sin(t*3)):h*.08;rr(c,x-h*.12,hy-h*.4-pl,h*.24,pl+h*.02,h*.01);S("#fffdf4");
+    c.strokeStyle="#9aa3ab";c.lineWidth=lw*.5;for(let i=1;i<3;i++){c.beginPath();c.moveTo(x-h*.08,hy-h*.4-pl+i*pl/3);c.lineTo(x+h*.08,hy-h*.4-pl+i*pl/3);c.stroke()}
+  }else if(id==="info"){/* Info Bot: round head, big "i" antenna */
+    c.strokeStyle=OL;c.lineWidth=lw;c.beginPath();c.moveTo(x,hy-h*.4);c.lineTo(x,hy-h*.5);c.stroke();circ(x,hy-h*.53,h*.06);S("#3fa9f5");
+    c.beginPath();c.ellipse(x,hy-h*.2,h*.28,h*.22,0,0,7);S(col);rr(c,x-h*.19,hy-h*.29,h*.38,h*.17,h*.08);c.fillStyle="#18202b";c.fill();
+    if(sl)[-1,1].forEach(k=>R(c,x+k*h*.08-h*.04,hy-h*.21,h*.08,h*.02,"#4f5d6a"));else if(!blink)[-1,1].forEach(k=>{circ(x+k*h*.08,hy-h*.21,h*.04);c.fillStyle=eye;c.fill()});
+  }else if(id==="fc"){/* Forecaster: dome head with a little sun + cloud on top */
+    c.beginPath();c.arc(x,hy-h*.1,h*.25,Math.PI,0);c.lineTo(x+h*.25,hy);c.lineTo(x-h*.25,hy);c.closePath();S(col);
+    rr(c,x-h*.18,hy-h*.2,h*.36,h*.13,h*.06);c.fillStyle="#18202b";c.fill();
+    if(sl)[-1,1].forEach(k=>R(c,x+k*h*.07-h*.04,hy-h*.14,h*.08,h*.02,"#4f5d6a"));else if(!blink)[-1,1].forEach(k=>{circ(x+k*h*.07,hy-h*.14,h*.035);c.fillStyle=eye;c.fill()});
+    circ(x-h*.06,hy-h*.43,h*.08);S("#ffd257");c.beginPath();c.ellipse(x+h*.06,hy-h*.39,h*.11,h*.06,0,0,7);S("#f4f6f8");
+  }else if(id==="est"){/* Estimator: boxy head with a tape-measure ear */
+    rr(c,x-h*.24,hy-h*.42,h*.48,h*.42,h*.05);S(col);rr(c,x-h*.17,hy-h*.33,h*.34,h*.2,h*.04);c.fillStyle="#18202b";c.fill();
+    if(sl)[-1,1].forEach(k=>R(c,x+k*h*.07-h*.04,hy-h*.23,h*.08,h*.02,"#4f5d6a"));else if(!blink)[-1,1].forEach(k=>{circ(x+k*h*.07,hy-h*.23,h*.035);c.fillStyle=eye;c.fill()});
+    rr(c,x+h*.22,hy-h*.3,h*.13,h*.13,h*.03);S("#ffd257");
   }else{/* Ava: rounded head, cat-ear antennae, headset */
     [-1,1].forEach(k=>{c.beginPath();c.moveTo(x+k*h*.2,hy-h*.36);c.lineTo(x+k*h*.15,hy-h*.5);c.lineTo(x+k*h*.07,hy-h*.4);c.closePath();S(dk)});
     rr(c,x-h*.27,hy-h*.43,h*.54,h*.42,h*.2);S(col);rr(c,x-h*.2,hy-h*.33,h*.4,h*.22,h*.11);c.fillStyle="#18202b";c.fill();
@@ -260,7 +264,7 @@ function star(c,x,y,r){c.beginPath();for(let i=0;i<10;i++){const an=-Math.PI/2+i
 
 /* labels */
 function fit(c,txt,max){if(c.measureText(txt).width<=max)return txt;while(txt.length>3&&c.measureText(txt+"…").width>max)txt=txt.slice(0,-1);return txt+"…"}
-function tag(c,x,yb,a,fs){const m=a.st.mode,name=a.c.name,chip=a.st.chip||"";
+function tag(c,x,yb,a,fs){const m=a.st.mode,name=a.c.short||a.c.name,chip=a.st.chip||"";
   c.font=`800 ${fs}px Outfit,sans-serif`;const nw=c.measureText(name).width;c.font=`700 ${fs*.8}px Outfit,sans-serif`;const cw=c.measureText(chip).width;
   const pd=fs*.42,h=fs*1.45,w=nw+(chip?cw+pd*2.2:0)+pd*2,x0=x-w/2,y0=yb-h;
   rr(c,x0,y0,w,h,4);c.fillStyle="#5a3a20";c.fill();c.lineWidth=2;c.strokeStyle="#2a1d12";c.stroke();
@@ -279,34 +283,37 @@ let cv,ctx,bg,bgKey="",W=0,H=0,T=1,OX=0,OY=0;
 const X=x=>OX+x*T,Y=y=>OY+y*T;
 function layout(){T=Math.min(W/30,H/10.95);OX=(W-30*T)/2;OY=H-10*T-T*.12}
 function drawBg(c,e){R(c,0,0,W,H,"#2e2216");
-  PR.forEach(r=>{const f=FLOOR[r.id];for(let x=r.x0;x<r.x1-.01;x+=.5)for(let y=r.y0;y<r.y1-.01;y+=.5){const w=Math.min(.5,r.x1-x),h=Math.min(.5,r.y1-y);R(c,X(x),Y(y),w*T+1,h*T+1,f[(Math.round(x*2)+Math.round(y*2)*(r.id==="kitchen"?1:0))%2])}
+  PR.forEach(r=>{const f=r.floor||FLOOR[r.id]||(r.y0>0?FLOOR.r1:FLOOR.hq);for(let x=r.x0;x<r.x1-.01;x+=.5)for(let y=r.y0;y<r.y1-.01;y+=.5){const w=Math.min(.5,r.x1-x),h=Math.min(.5,r.y1-y);R(c,X(x),Y(y),w*T+1,h*T+1,f[(Math.round(x*2)+Math.round(y*2)*(r.id==="kitchen"?1:0))%2])}
     if(f[0]==="#b07a4a"||f[0]==="#b8864f")for(let y=r.y0;y<r.y1;y+=.5)R(c,X(r.x0),Y(y),(r.x1-r.x0)*T,Math.max(1,T*.03),"rgba(60,30,10,.35)")});
   for(let x=0;x<30;x+=.6)R(c,X(x),Y(4.2),T*.6+1,T*1.2,Math.round(x/.6)%2?"#cfc6b4":"#c4baa6");R(c,X(0),Y(4.2),30*T,T*.05,"#8f8573");
-  PR.filter(r=>r.y0===0).forEach(r=>{const g=r.id==="garage";R(c,X(r.x0),Y(0),(r.x1-r.x0)*T,T*.95,g?"#9aa0a4":r.id==="studio"?"#3f3a55":"#f1e3c4");
+  PR.filter(r=>r.y0===0).forEach(r=>{const g=r.id==="garage";R(c,X(r.x0),Y(0),(r.x1-r.x0)*T,T*.95,g?"#9aa0a4":r.wall||(r.id==="studio"?"#3f3a55":"#f1e3c4"));
     if(!g)for(let x=r.x0;x<r.x1;x+=.3)R(c,X(x),Y(0),T*.08,T*.78,"rgba(160,110,60,.18)");R(c,X(r.x0),Y(.78),(r.x1-r.x0)*T,T*.17,g?"#6c7175":"#7a5130");
     if(!g){const wx=(r.x0+r.x1)/2+.6;R(c,X(wx-.55),Y(.12),T*1.1,T*.58,"#7a5130");skyRect(c,X(wx-.47),Y(.18),T*.94,T*.46,e);R(c,X(wx-.03),Y(.18),T*.06,T*.46,"#7a5130")}
     else for(let y=.12;y<.75;y+=.12)R(c,X(r.x0+.5),Y(y),(r.x1-r.x0-1)*T,T*.05,"#7d8286")});
-  PR.filter(r=>r.y0>0&&r.who).forEach(r=>{const ax=SPOTS[r.who].x+1.1;[[r.x0,ax-.6],[ax+.6,r.x1]].forEach(s=>{if(s[1]>s[0]){R(c,X(s[0]),Y(5.4),(s[1]-s[0])*T,T*.42,"#f1e3c4");R(c,X(s[0]),Y(5.72),(s[1]-s[0])*T,T*.12,"#7a5130")}})});
-  [6,10.5,15,19.5,24].forEach(x=>R(c,X(x)-T*.09,Y(0),T*.18,T*4.2,"#5a3a20"));[4.5,9,13.5,18,22.5,26.5].forEach(x=>R(c,X(x)-T*.09,Y(5.4),T*.18,T*4.6,"#5a3a20"));
+  PR.filter(r=>r.y0>0&&r.who).forEach(r=>{const ax=SPOTS[r.who].x+1.1;[[r.x0,ax-.6],[ax+.6,r.x1]].forEach(s=>{if(s[1]>s[0]){R(c,X(s[0]),Y(5.4),(s[1]-s[0])*T,T*.42,r.wall||"#f1e3c4");R(c,X(s[0]),Y(5.72),(s[1]-s[0])*T,T*.12,"#7a5130")}})});
+  PR.forEach(r=>{if(r.x0>0)R(c,X(r.x0)-T*.09,Y(r.y0===0?0:5.4),T*.18,T*(r.y0===0?4.2:4.6),"#5a3a20")});
+  if(CFG.drawExtra)CFG.drawExtra(c,{R,rr,X,Y,T,RM,PR,SPOTS,CASTBY,e});
   PR.filter(r=>r.who).forEach(r=>{const s=SPOTS[r.who];c.fillStyle=rgba(CASTBY[r.who].col,.32);rr(c,X(s.x-1.25),Y(s.y-.9),T*2.5,T*1.75,T*.12);c.fill();c.strokeStyle=rgba(CASTBY[r.who].dark,.5);c.lineWidth=T*.06;c.stroke()});
   const plant=(x,y)=>{R(c,X(x-.18),Y(y-.05),T*.36,T*.3,"#b5653a");c.fillStyle="#3f8f4a";[[0,-.35,.26],[-.18,-.2,.2],[.18,-.2,.2]].forEach(q=>{c.beginPath();c.arc(X(x+q[0]),Y(y+q[1]),T*q[2],0,7);c.fill()})};
-  plant(.6,1.5);plant(10.1,1.5);plant(14.6,1.5);plant(4.1,6.4);plant(17.6,6.4);plant(14.4,4.5);plant(29.5,9.4);
+  (CFG.plants||[]).forEach(q=>plant(q[0],q[1]));
   R(c,X(.25),Y(1),T*.45,T*2.6,"#6b4426");for(let i=0;i<5;i++){R(c,X(.3),Y(1.15+i*.5),T*.35,T*.06,"#4a2e18");R(c,X(.32),Y(1.2+i*.5),T*.1,T*.32,["#c0392b","#2e86c1","#f1c40f","#27ae60","#8e44ad"][i])}
-  if(e.dec)xmasTree(c,X(9.9),Y(3.8),T*1.6);
-  R(c,X(13.9),Y(1.1),T*.7,T*1.5,"#2b2f35");for(let i=0;i<5;i++)R(c,X(14),Y(1.2+i*.28),T*.5,T*.1,i%2?"#3fc6b0":"#556");
-  R(c,X(22.9),Y(1.2),T*.08,T*1.6,"#2b2f35");c.strokeStyle="#ffe9a8";c.lineWidth=T*.08;c.beginPath();c.arc(X(22.94),Y(1.15),T*.3,0,7);c.stroke();
-  R(c,X(22.6),Y(5.85),T*3.8,T*.55,"#8a5a32");R(c,X(22.6),Y(5.85),T*3.8,T*.1,"#a87448");R(c,X(23.3),Y(5.5),T*.45,T*.55,"#2b2f35");R(c,X(23.4),Y(5.6),T*.25,T*.15,"#ff5a4a");R(c,X(25.3),Y(5.55),T*.75,T*.45,"#d8dde2");R(c,X(25.4),Y(5.62),T*.55,T*.1,"#555");R(c,X(26.0),Y(8.4),T*.42,T*1.4,"#dfe6ec");
-  R(c,X(26.9),Y(7.9),T*2.7,T*.45,"#7c4f8f");R(c,X(26.9),Y(8.35),T*2.7,T*.7,"#9a65b0");R(c,X(26.75),Y(8),T*.25,T*1.1,"#6a4079");R(c,X(29.45),Y(8),T*.25,T*1.1,"#6a4079");
-  if(e.dec)xmasTree(c,X(27.6),Y(7.2),T*1.5);
+  if(e.dec&&RM.hq)xmasTree(c,X(RM.hq.x1-.6),Y(3.8),T*1.6);
+  if(RM.workshop){const w=RM.workshop.x1-1.1;R(c,X(w),Y(1.1),T*.7,T*1.5,"#2b2f35");for(let i=0;i<5;i++)R(c,X(w+.1),Y(1.2+i*.28),T*.5,T*.1,i%2?"#3fc6b0":"#556")}
+  if(RM.studio){const w=RM.studio.x1-1.1;R(c,X(w),Y(1.2),T*.08,T*1.6,"#2b2f35");c.strokeStyle="#ffe9a8";c.lineWidth=T*.08;c.beginPath();c.arc(X(w+.04),Y(1.15),T*.3,0,7);c.stroke()}
+  if(RM.kitchen){const K=RM.kitchen.x0;
+  R(c,X(K+0.10),Y(5.85),T*3.8,T*.55,"#8a5a32");R(c,X(K+0.10),Y(5.85),T*3.8,T*.1,"#a87448");R(c,X(K+0.80),Y(5.5),T*.45,T*.55,"#2b2f35");R(c,X(K+0.90),Y(5.6),T*.25,T*.15,"#ff5a4a");R(c,X(K+2.80),Y(5.55),T*.75,T*.45,"#d8dde2");R(c,X(K+2.90),Y(5.62),T*.55,T*.1,"#555");R(c,X(K+3.50),Y(8.4),T*.42,T*1.4,"#dfe6ec");}
+  if(RM.lounge){const L=RM.lounge.x0;
+  R(c,X(L+0.40),Y(7.9),T*2.7,T*.45,"#7c4f8f");R(c,X(L+0.40),Y(8.35),T*2.7,T*.7,"#9a65b0");R(c,X(L+0.25),Y(8),T*.25,T*1.1,"#6a4079");R(c,X(L+2.95),Y(8),T*.25,T*1.1,"#6a4079");
+  if(e.dec)xmasTree(c,X(L+1.10),Y(7.2),T*1.5);}
   c.font=`700 ${T*.3}px Outfit,sans-serif`;c.textAlign="left";c.textBaseline="middle";
   PR.forEach(r=>{const y=r.y0===0?Y(3.95):Y(9.75),w=c.measureText(r.label).width+T*.3,x=X(r.x0+.22);R(c,x,y-T*.2,w,T*.4,"#5a3a20");c.fillStyle="#ffe9c4";c.fillText(r.label,x+T*.15,y+T*.01)});
   if(e.dark>0){c.fillStyle=`rgba(10,15,40,${e.dark*.42})`;c.fillRect(0,0,W,H)}
   if(e.dark>.2)PR.filter(r=>r.who).forEach(r=>{const s=SPOTS[r.who],g=c.createRadialGradient(X(s.x),Y(s.y),0,X(s.x),Y(s.y),T*1.6);g.addColorStop(0,`rgba(255,200,120,${.22*e.dark})`);g.addColorStop(1,"rgba(255,200,120,0)");c.fillStyle=g;c.fillRect(X(s.x-1.6),Y(s.y-1.6),T*3.2,T*3.2)});
 }
-function drawCar(c,out){
-  if(out){c.font=`800 ${T*.34}px Outfit,sans-serif`;c.textAlign="center";c.textBaseline="middle";rr(c,X(25.3),Y(1.7),T*3.4,T*1.3,T*.15);c.fillStyle="#ffd257";c.fill();c.lineWidth=2;c.strokeStyle="#2a1d12";c.stroke();c.fillStyle="#2a1d00";c.fillText("W64 is out",X(27),Y(2.15));c.font=`700 ${T*.28}px Outfit,sans-serif`;c.fillText(fit(c,out.town||"",T*3.1),X(27),Y(2.6));return}
-  c.save();c.translate(X(27),Y(2.4));c.rotate(Math.PI/2);rr(c,-T*1.2,-T*.62,T*2.4,T*1.24,T*.3);c.fillStyle="#f4f6f8";c.fill();c.lineWidth=2;c.strokeStyle="#9aa3ab";c.stroke();R(c,-T*.6,-T*.5,T*.5,T*1,"#2a3a4a");R(c,T*.55,-T*.45,T*.35,T*.9,"#2a3a4a");c.restore();
-  c.font=`700 ${T*.28}px Outfit,sans-serif`;c.textAlign="center";c.textBaseline="middle";R(c,X(26.62),Y(3.52),T*.76,T*.34,"#fff");c.fillStyle="#16303a";c.fillText("W64",X(27),Y(3.7))}
+function drawCar(c,out){if(!RM.garage)return;const G=RM.garage.x0;
+  if(out){c.font=`800 ${T*.34}px Outfit,sans-serif`;c.textAlign="center";c.textBaseline="middle";rr(c,X(G+1.30),Y(1.7),T*3.4,T*1.3,T*.15);c.fillStyle="#ffd257";c.fill();c.lineWidth=2;c.strokeStyle="#2a1d12";c.stroke();c.fillStyle="#2a1d00";c.fillText((CFG.car||"Car")+" is out",X(G+3.00),Y(2.15));c.font=`700 ${T*.28}px Outfit,sans-serif`;c.fillText(fit(c,out.town||"",T*3.1),X(G+3.00),Y(2.6));return}
+  c.save();c.translate(X(G+3.00),Y(2.4));c.rotate(Math.PI/2);rr(c,-T*1.2,-T*.62,T*2.4,T*1.24,T*.3);c.fillStyle="#f4f6f8";c.fill();c.lineWidth=2;c.strokeStyle="#9aa3ab";c.stroke();R(c,-T*.6,-T*.5,T*.5,T*1,"#2a3a4a");R(c,T*.55,-T*.45,T*.35,T*.9,"#2a3a4a");c.restore();
+  c.font=`700 ${T*.28}px Outfit,sans-serif`;c.textAlign="center";c.textBaseline="middle";R(c,X(G+2.62),Y(3.52),T*.76,T*.34,"#fff");c.fillStyle="#16303a";c.fillText(CFG.car||"",X(G+3.00),Y(3.7))}
 function drawFrame(c,e){
   const h=T*1.75,fs=Math.max(12,T*.36),out=outNow(e.n);drawCar(c,out);
   const items=[];
@@ -333,42 +340,55 @@ function frame(){const t=performance.now()/1000-tS,dt=Math.min(.1,t-lastT);lastT
 let tab="today",touched=0;const TABS=[["today","Today"],["week","Week"],["month","Month"]];
 function renderTabs(){const up=DATA.updated?etWall(new Date(DATA.updated).getTime()):null;
   $("tabs").innerHTML=TABS.map(t=>`<button class="tab${t[0]===tab?" on":""}" data-t="${t[0]}">${t[1]}</button>`).join("");
-  $("upd").textContent=up&&!isNaN(up)?"ZenMaid synced "+DAYS[up.getDay()]+" "+t12(up):""}
-function jobStatus(j,n){if(n>=jobEnd(j))return["done","Done"];if(n>=jobStart(j))return["now","Cleaning now"];if(n>=new Date(jobStart(j)-30*60000))return["drv","On the way"];return["","Upcoming"]}
-function viewToday(n){const today=jobsOn(key(n));
+  $("upd").textContent=up&&!isNaN(up)?WORD.synced+" "+DAYS[up.getDay()]+" "+t12(up):(WORD.nosync||"")}
+function jobStatus(j,n){if(n>=jobEnd(j))return["done","Done"];if(n>=jobStart(j))return["now",WORD.now];if(n>=new Date(jobStart(j)-30*60000))return["drv","On the way"];return["","Upcoming"]}
+function viewToday(n){if(aggMode())return viewTodayAgg(n);const today=jobsOn(key(n));
   if(!today.length){const k=key(n),up=(DATA.jobs||[]).filter(j=>j.d>k).sort((a,b)=>(a.d+a.s<b.d+b.s?-1:1)).slice(0,3);
-    return`<div class="empty">No cleanings today. W64 stays parked.</div>`+(up.length?`<div class="sub">Coming up</div><div class="tl">`+up.map(j=>{const d=parseKey(j.d);return`<div class="tj"><span class="t">${DAYS[d.getDay()]} ${d.getDate()}</span><span class="w">${esc(j.who)}</span><span class="s">${tm(hm(j.s))}</span><span class="m">${esc(j.town)} · ${money(j.price)}</span></div>`}).join("")+`</div>`:"")}
+    return`<div class="empty">${WORD.noneToday}</div>`+(up.length?`<div class="sub">Coming up</div><div class="tl">`+up.map(j=>{const d=parseKey(j.d);return`<div class="tj"><span class="t">${DAYS[d.getDay()]} ${d.getDate()}</span><span class="w">${esc(j.who)}</span><span class="s">${tm(hm(j.s))}</span><span class="m">${esc(j.town)} · ${money(j.price)}</span></div>`}).join("")+`</div>`:"")}
   return`<div class="tl${today.length>3?" many":""}">`+today.map(j=>{const s=jobStatus(j,n),p=s[0]==="now"?Math.round((n-jobStart(j))/(jobEnd(j)-jobStart(j))*100):s[0]==="done"?100:0;
     return`<div class="tj ${s[0]}"><span class="t">${tm(hm(j.s),false)}</span><span class="w">${esc(j.who)}</span><span class="s">${s[1]}</span><span class="m">${esc(j.town)} · until ${tm(hm(j.e))} · ${money(j.price)}</span>${p?`<span class="pb"><i style="width:${p}%"></i></span>`:""}</div>`}).join("")+`</div>`}
+function viewTodayAgg(n){const k=key(n),t=aggDay(k),up=aggDays().filter(x=>x.d>k).slice(0,3);
+  let h=t?`<div class="tl"><div class="tj${t.status==="done"?" done":" now"}"><span class="t">Today</span><span class="w">${esc(nWord(+t.jobs))}</span><span class="s">${t.status==="done"?"Done":"Booked"}</span><span class="m">${money(+t.amount||0)}${t.paid?" · paid":""}</span></div></div>`
+    :`<div class="empty">${WORD.noneToday}</div>`;
+  if(up.length)h+=`<div class="sub">Coming up</div><div class="tl">`+up.map(x=>{const d=parseKey(x.d);return`<div class="tj"><span class="t">${DAYS[d.getDay()]} ${d.getDate()}</span><span class="w">${esc(nWord(+x.jobs))}</span><span class="s">${MONTHS[d.getMonth()].slice(0,3)}</span><span class="m">${money(+x.amount||0)}</span></div>`}).join("")+`</div>`;
+  return h}
 function viewWeek(n){const mon=mondayOf(n.getDay()===0?addDays(n,1):n),tk=key(n);let h=`<div class="wk">`;
   for(let i=0;i<6;i++){const d=addDays(mon,i),k=key(d),js=jobsOn(k);
-    h+=`<div class="wd${k===tk?" today":""}${k<tk?" past":""}"><h4>${DAYS[d.getDay()]} ${d.getDate()}<small>${js.length?money(sum(js)):""}</small></h4>`+(js.length?js.map(j=>`<div class="chip"><b>${tm(hm(j.s),false)}</b>${esc(j.town)}</div>`).join(""):`<span class="off">No cleanings</span>`)+`</div>`}
+    const ag=!js.length&&aggDay(k);
+    if(ag){h+=`<div class="wd${k===tk?" today":""}${k<tk?" past":""}"><h4>${DAYS[d.getDay()]} ${d.getDate()}<small>${money(+ag.amount||0)}</small></h4><div class="chip"><b>${esc(nWord(+ag.jobs))}</b>${ag.status==="done"?"Done":"Booked"}</div></div>`;continue}
+    h+=`<div class="wd${k===tk?" today":""}${k<tk?" past":""}"><h4>${DAYS[d.getDay()]} ${d.getDate()}<small>${js.length?money(sum(js)):""}</small></h4>`+(js.length?js.map(j=>`<div class="chip"><b>${tm(hm(j.s),false)}</b>${esc(j.town)}</div>`).join(""):`<span class="off">${WORD.noneDay}</span>`)+`</div>`}
   return h+`</div>`}
 function viewMonth(n){const y=n.getFullYear(),mo=n.getMonth(),tk=key(n),l=new Date(y,mo+1,0);let d=mondayOf(new Date(y,mo,1));
   let h=`<div class="mo mh">`+["Mon","Tue","Wed","Thu","Fri","Sat"].map(x=>`<i>${x}</i>`).join("")+`</div><div class="mo">`;
   while(d<=l){for(let i=0;i<6;i++){const dd=addDays(d,i),k=key(dd),js=jobsOn(k),out=dd.getMonth()!==mo;
+    const ag=!js.length&&!out&&aggDay(k);if(ag){h+=`<div class="md${k===tk?" today":""}${k<tk?" past":""}"><b>${dd.getDate()}</b><span class="cnt">${+ag.jobs} · ${money(+ag.amount||0)}</span></div>`;continue}
     h+=`<div class="md${k===tk?" today":""}${k<tk&&!out?" past":""}${out?" out":""}"><b>${dd.getDate()}</b>${js.length?`<span class="cnt">${js.length} · ${money(sum(js))}</span><div class="nm">${esc(js.map(j=>first(j.who)).join(", "))}</div>`:""}</div>`}d=addDays(d,7)}
   return h+`</div>`}
 function renderView(){const n=now();$("view").innerHTML={today:viewToday,week:viewWeek,month:viewMonth}[tab](n)}
 function renderNums(n){
   const mon=mondayOf(n.getDay()===0?addDays(n,1):n),wj=weekJobs(mon),wd=wj.filter(j=>jobEnd(j)<=n);
   const mk=key(n).slice(0,7),mj=(DATA.jobs||[]).filter(j=>j.d.slice(0,7)===mk),md=mj.filter(j=>jobEnd(j)<=n);
-  const g=DATA.google||{},rev=+g.reviews||68,goal=+g.goal||100,pct=(a,b)=>b?Math.min(100,Math.round(a/b*100)):0;
+  const g=DATA.google||{},rev=+g.reviews||0,goal=+g.goal||100,pct=(a,b)=>b?Math.min(100,Math.round(a/b*100)):0;
+  if(CFG.numsEmpty&&!DATA.jobs.length&&!DATA.agg){$("nums").innerHTML=`<div class="n g"><b>—</b><span>${esc(CFG.numsEmpty)}</span></div>`;return}
+  if(aggMode()){const A=DATA.agg,w=A.week||{},m=A.month||{},wds=(w.days||[]),made=wds.filter(x=>x.status==="done").reduce((s,x)=>s+(+x.amount||0),0),
+      tot=+w.bookedTotal||wds.reduce((s,x)=>s+(+x.amount||0),0),paid=Math.max(0,(+m.booked||0)-(+m.outstanding||0));
+    $("nums").innerHTML=`<div class="n"><b>${money(made)} <small>of ${money(tot)}</small></b><span>this week · ${+w.done||0}/${+w.booked||0} ${WORD.plural}</span><i class="eb"><i style="width:${pct(made,tot)}%"></i></i></div>`+
+     `<div class="n"><b>${money(paid)} <small>of ${money(+m.booked||0)}</small></b><span>${MONTHS[n.getMonth()]} paid</span><i class="eb"><i style="width:${pct(paid,+m.booked||0)}%"></i></i></div>`+
+     (CFG.showReviews&&rev?`<div class="n g"><b>${rev} <small>of ${goal} ★${(+g.stars||5).toFixed(1)}</small></b><span>Google reviews</span><i class="eb gold"><i style="width:${pct(rev,goal)}%"></i></i></div>`:"");return}
   $("nums").innerHTML=
-   `<div class="n"><b>${money(sum(wd))} <small>of ${money(sum(wj))}</small></b><span>this week · ${wd.length}/${wj.length} cleanings</span><i class="eb"><i style="width:${pct(sum(wd),sum(wj))}%"></i></i></div>`+
+   `<div class="n"><b>${money(sum(wd))} <small>of ${money(sum(wj))}</small></b><span>this week · ${wd.length}/${wj.length} ${WORD.plural}</span><i class="eb"><i style="width:${pct(sum(wd),sum(wj))}%"></i></i></div>`+
    `<div class="n"><b>${money(sum(md))} <small>of ${money(sum(mj))}</small></b><span>${MONTHS[n.getMonth()]} so far</span><i class="eb"><i style="width:${pct(sum(md),sum(mj))}%"></i></i></div>`+
-   `<div class="n g"><b>${rev} <small>of ${goal} ★${(+g.stars||5).toFixed(1)}</small></b><span>Google reviews</span><i class="eb gold"><i style="width:${pct(rev,goal)}%"></i></i></div>`}
-const ORDER=["b2","b1","b3","b4","b5","b6"];
-function renderNext(n){const rows=[{name:"Ava",job:"Answers missed calls",bot:"ava",ava:1}].concat(ORDER.map(b=>RUNS.filter(r=>r.bot===b)[0]),RUNS.filter(r=>r.name==="Weekly recap"),RUNS.filter(r=>r.name==="ZenMaid sync"));
+   (CFG.showReviews&&rev?`<div class="n g"><b>${rev} <small>of ${goal} ★${(+g.stars||5).toFixed(1)}</small></b><span>Google reviews</span><i class="eb gold"><i style="width:${pct(rev,goal)}%"></i></i></div>`:"")}
+function renderNext(n){const rows=[{name:"Ava",job:CFG.avaJob||"Answers missed calls",bot:"ava",ava:1}].concat(RUNS.filter(r=>!r.hide));
   let soon=null;rows.forEach(r=>{if(r.ava||r.act(n))return;const d=r.next(n);if(d&&(!soon||d<soon.d))soon={r:r,d:d}});
   $("next").innerHTML=rows.map(r=>{const c=CASTBY[r.bot],d=r.ava?null:r.next(n),act=r.ava||r.act(n);return`<div class="nx${act?" live":""}${soon&&soon.r===r?" soon":""}" style="--c:${c.col}"><i></i><b>${esc(r.name)}</b><span class="jb">${esc(r.job)}</span><span class="wh">${r.ava?"24/7":esc(when(d,n))}</span><span class="cd">${r.ava?"live":act?"running":esc(cd(d,n))}</span></div>`}).join("")}
 function renderToasts(){const A=alerts().slice(0,2);
-  $("toasts").innerHTML=A.length?A.map(a=>`<div class="toast${a.kind==="post"?" post":""}"><span class="ic">${a.kind==="post"?"POST":a.kind==="lead"?"LEAD":"NOTE"}</span><div class="tx"><b>${esc(a.title)}</b><span>${esc(a.detail||"")}</span></div><button data-ok="${esc(a.id)}">OK</button></div>`).join(""):`<div class="calm"><b>All clear.</b> Nothing needs your OK.</div>`}
+  $("toasts").innerHTML=A.length?A.map(a=>`<div class="toast${a.kind==="post"?" post":""}"><span class="ic">${a.kind==="post"?"POST":a.kind==="lead"?"LEAD":a.kind==="review"?"REVIEW":"NOTE"}</span><div class="tx"><b>${esc(a.title)}</b><span>${esc(a.detail||"")}</span></div><button data-ok="${esc(a.id)}">OK</button></div>`).join(""):`<div class="calm"><b>All clear.</b> Nothing needs your OK.</div>`}
 function renderClock(n){$("time").textContent=(n.getHours()%12||12)+":"+pad(n.getMinutes());$("date").innerHTML=esc(LDAYS[n.getDay()])+"<small>"+esc(MONTHS[n.getMonth()]+" "+n.getDate())+"</small>"}
 function renderAll(){const n=now();renderClock(n);renderTabs();renderView();renderNums(n);renderNext(n);renderToasts()}
 document.addEventListener("click",e=>{const b=e.target.closest?e.target.closest("[data-t],[data-ok]"):null;if(!b)return;
   if(b.dataset.t){tab=b.dataset.t;touched=Date.now();renderTabs();renderView()}
-  if(b.dataset.ok){const dz=okd();dz.push(b.dataset.ok);try{localStorage.setItem("pcs-ok",JSON.stringify(dz.slice(-80)))}catch(er){}renderToasts()}});
+  if(b.dataset.ok){const dz=okd();dz.push(b.dataset.ok);try{localStorage.setItem(CFG.store+"-ok",JSON.stringify(dz.slice(-80)))}catch(er){}renderToasts()}});
 
 /* ---------- weather ---------- */
 function wxType(c){if(c===0)return"sun";if(c<=2)return"partly";if(c<=48)return"cloud";if((c>=71&&c<=77)||c===85||c===86)return"snow";if(c>=51)return"rain";return"cloud"}
@@ -386,16 +406,18 @@ function loadWx(){fetch(`https://api.open-meteo.com/v1/forecast?latitude=${LAT}&
 
 /* ---------- encrypted data ---------- */
 const b64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
-function getPass(){try{return localStorage.getItem("pcs-pass")||""}catch(e){return""}}
+function getPass(){try{return localStorage.getItem(CFG.store+"-pass")||""}catch(e){return""}}
 function decrypt(env,pass){const te=new TextEncoder();
   return crypto.subtle.importKey("raw",te.encode(pass),"PBKDF2",false,["deriveKey"]).then(k=>crypto.subtle.deriveKey({name:"PBKDF2",salt:b64(env.salt),iterations:env.iter||150000,hash:"SHA-256"},k,{name:"AES-GCM",length:256},false,["decrypt"])).then(k=>crypto.subtle.decrypt({name:"AES-GCM",iv:b64(env.iv)},k,b64(env.ct))).then(buf=>JSON.parse(new TextDecoder().decode(buf)))}
 let ENV=null;
 function showLock(msg){$("lock").hidden=false;$("lockMsg").textContent=msg||"";setTimeout(()=>{try{$("lockIn").focus()}catch(e){}},50)}
-function useData(d){DATA=d;DATA.jobs=DATA.jobs||[];$("lock").hidden=true;renderAll()}
+function useData(d){DATA=d||{};const o=DATA.office;
+  if(o){DATA.agg=o;DATA.updated=o.synced||DATA.updated;if(o.alerts)DATA.alerts=o.alerts;if(o.google)DATA.google=o.google}
+  DATA.jobs=DATA.jobs||[];DATA.alerts=DATA.alerts||[];$("lock").hidden=true;renderAll()}
 function loadData(){return fetch("data.enc.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(env=>{ENV=env;const p=getPass();if(!p){showLock("");return}
   return decrypt(env,p).then(useData).catch(()=>showLock("That password didn't work. Try again."))}).catch(()=>{})}
 document.addEventListener("submit",e=>{if(e.target.id!=="lockForm")return;e.preventDefault();const p=$("lockIn").value.trim();if(!p||!ENV)return;$("lockMsg").textContent="Checking…";
-  decrypt(ENV,p).then(d=>{try{localStorage.setItem("pcs-pass",p)}catch(er){}useData(d)}).catch(()=>{$("lockMsg").textContent="That password didn't work. Try again."})});
+  decrypt(ENV,p).then(d=>{try{localStorage.setItem(CFG.store+"-pass",p)}catch(er){}useData(d)}).catch(()=>{$("lockMsg").textContent="That password didn't work. Try again."})});
 
 /* ---------- keep the TV awake: a tiny muted looping video (webOS skips its clock screensaver during video playback) + wake lock ---------- */
 let WL=null;
@@ -405,6 +427,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)keepAwake(
 ["click","keydown"].forEach(ev=>document.addEventListener(ev,keepAwake));
 
 /* ---------- start ---------- */
+if(CFG.theme)Object.keys(CFG.theme).forEach(k=>document.documentElement.style.setProperty(k,CFG.theme[k]));document.title=CFG.brand;$("lockTitle").textContent=CFG.brand;$("office").setAttribute("aria-label","Bot office: every "+CFG.brand.replace(" HQ","")+" bot at its desk and what it is doing");
 cv=$("office");ctx=cv.getContext("2d");resize();settle(now());
 window.addEventListener("resize",resize);if(window.ResizeObserver)new ResizeObserver(resize).observe(cv);
 let last=0;(function loop(ts){requestAnimationFrame(loop);if(ts-last<40)return;last=ts;try{frame()}catch(err){console.error(err)}})(0);
