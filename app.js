@@ -434,5 +434,8 @@ let last=0;(function loop(ts){requestAnimationFrame(loop);if(ts-last<40)return;l
 renderAll();loadData();loadWx();keepAwake();setInterval(keepAwake,30000);
 setInterval(()=>{const n=now();renderClock(n);renderNext(n);renderNums(n);if(tab==="today")renderView()},FAST>1?1000:15000);
 setInterval(()=>{if(Date.now()-touched<120000)return;tab=TABS[(TABS.findIndex(x=>x[0]===tab)+1)%TABS.length][0];renderTabs();renderView()},25000);
+/* self-update: when a new version is pushed, version.txt changes and the TV reloads itself */
+let VER=null;function checkVer(){fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():null).then(v=>{if(!v)return;v=v.trim();if(VER===null)VER=v;else if(v!==VER)location.reload()}).catch(()=>{})}
+checkVer();setInterval(checkVer,5*60000);
 setInterval(()=>loadData(),5*60000);setInterval(loadWx,30*60000);setTimeout(()=>location.reload(),4*3600000);
 }
