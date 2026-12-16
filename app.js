@@ -68,7 +68,7 @@ function agentState(id,n){
   if(id==="ava")return{mode:"work",text:CFG.avaText||"Answering calls 24/7",chip:"24/7",always:1};
   if(id==="miguel"){const o=outNow(n);if(o)return{mode:"out",text:WORD.out+(o.town?" · "+o.town:""),chip:"out"};
     if(A.length)return{mode:"idle",text:A.length+" need"+(A.length>1?"":"s")+" your OK",chip:"OK?",flag:1};
-    return{mode:night?"sleep":"idle",text:night?"Off for the night":"Approves everything",chip:"Owner"}}
+    return{mode:night?"sleep":"idle",text:night?"Off for the night":(CFG.bossText||"Approves everything"),chip:(CFG.bossChip||"Owner")}}
   if(id==="claude")return{mode:night?"sleep":"idle",text:night?"Workshop closed":"Workshop · on call",chip:"IT"};
   if(id==="maple"){const r=RUNS.filter(r=>r.bot==="maple"&&r.act(n))[0];if(r)return{mode:"work",text:r.doing,chip:"now"};
     const busy=RUNS.filter(r=>r.bot!=="maple"&&r.act(n)).map(r=>r.name);
