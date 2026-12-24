@@ -422,10 +422,17 @@ document.addEventListener("submit",e=>{if(e.target.id!=="lockForm")return;e.prev
 /* ---------- keep the TV awake: a tiny muted looping video (webOS skips its clock screensaver during video playback) + wake lock ---------- */
 let WL=null;
 function keepAwake(){try{if(navigator.wakeLock&&!WL)navigator.wakeLock.request("screen").then(l=>{WL=l;l.addEventListener("release",()=>{WL=null})}).catch(()=>{})}catch(e){}
-  const v=$("ka");if(v){v.muted=!SOUND_ON;v.volume=0.35;if(v.paused||v.ended){const p=v.play();if(p&&p.catch)p.catch(()=>{v.muted=true;v.play().catch(()=>{})})}}}
+  const v=$("ka");if(v){v.muted=true;if(v.paused||v.ended){const p=v.play();if(p&&p.catch)p.catch(()=>{v.muted=true;v.play().catch(()=>{})})}}}
 /* rain sound: TVs block sound until a remote press, so it turns on at the first press. ?sound=0 keeps it silent */
 let SOUND_ON=false;const SOUND_OK=!/[?&]sound=0/.test(location.search);
-function soundOn(){if(!SOUND_OK||SOUND_ON)return;SOUND_ON=true;keepAwake()}
+function soundOn(){if(!SOUND_OK||SOUND_ON)return;SOUND_ON=true;keepAwake();try{if(YTP&&YTP.unMute){YTP.unMute();YTP.setVolume(40);YTP.playVideo()}}catch(e){}}
+/* background music: YouTube's own embed player (small, visible, top right). Starts muted; first remote press turns sound on */
+const MUSIC=["hS41EWTXtkE","-KbRPg89YDM","PPfmtgRuJhM","-Djq3QihTyA"];let YTP=null;
+window.onYouTubeIframeAPIReady=function(){try{YTP=new YT.Player("music",{videoId:MUSIC[0],
+  playerVars:{autoplay:1,mute:1,loop:1,playlist:MUSIC.join(","),controls:0,rel:0,playsinline:1,modestbranding:1,iv_load_policy:3},
+  events:{onReady:e=>{e.target.mute();e.target.playVideo();if(SOUND_ON){e.target.unMute();e.target.setVolume(40)}},
+          onStateChange:e=>{if(e.data===0)e.target.playVideo()}}})}catch(e){}};
+if(SOUND_OK){const sc=document.createElement("script");sc.src="https://www.youtube.com/iframe_api";document.head.appendChild(sc)}else{const b=document.getElementById("musicBox");if(b)b.remove()}
 ["click","keydown"].forEach(ev=>document.addEventListener(ev,soundOn));
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)keepAwake()});
 ["click","keydown"].forEach(ev=>document.addEventListener(ev,keepAwake));
