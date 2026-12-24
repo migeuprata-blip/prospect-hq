@@ -56,6 +56,13 @@ const dow=a=>d=>a.indexOf(d.getDay())>=0;
 const CFG=window.HQ({nextDaily,nextEvery,inWin,everyActive,dow,everyOther,at});
 const RUNS=CFG.runs,CAST=CFG.cast,WORD=CFG.words;
 const CASTBY={};CAST.forEach(c=>CASTBY[c.id]=c);
+/* closed days (only runs marked closedOk keep going) and paused runs (no countdown) */
+const CLOSED=new Set(CFG.closed||[]),isClosed=n=>CLOSED.has(key(n));
+RUNS.forEach(r=>{const nx=r.next,ac=r.act;
+  if(r.paused){r.next=()=>null;r.act=()=>false;return}
+  if(r.closedOk)return;
+  r.next=n=>{let d=nx(n),i=0;while(d&&isClosed(d)&&i++<40)d=nx(at(addDays(d,1),0,0));return d};
+  r.act=n=>!isClosed(n)&&ac(n)});
 function cd(d,n){if(!d)return"";const ms=d-n;if(ms<60000)return"now";const m=Math.round(ms/60000);if(m<60)return"in "+m+"m";const h=Math.floor(m/60),mm=m%60;if(h<24)return"in "+h+"h "+pad(mm)+"m";const dd=Math.floor(h/24);return"in "+dd+"d "+(h%24)+"h"}
 function when(d,n){if(!d)return"";const a=key(n),b=key(d);if(a===b)return t12(d);if(key(addDays(n,1))===b)return"Tmrw "+t12(d);return DAYS[d.getDay()]+" "+t12(d)}
 function okd(){try{return JSON.parse(localStorage.getItem(CFG.store+"-ok")||"[]")}catch(e){return[]}}
@@ -64,7 +71,9 @@ const nightAt=n=>{const m=minsOf(n);return m<6*60+15||m>=21*60+10};
 function agentState(id,n){
   const night=nightAt(n),A=alerts();
   const C=CASTBY[id];
-  if(C.soon)return{mode:"sleep",text:C.soon,chip:"soon"};
+  if(C.soon)return{mode:"sleep",text:C.soon,chip:C.soonChip||"soon"};
+  if(C.status)return{mode:night?"sleep":"idle",text:C.status,chip:C.statusChip||"live"};
+  const pr=RUNS.filter(r=>r.bot===id&&r.paused)[0];if(pr)return{mode:"sleep",text:pr.paused,chip:"paused"};
   if(id==="ava")return{mode:"work",text:CFG.avaText||"Answering calls 24/7",chip:"24/7",always:1};
   if(id==="miguel"){const o=outNow(n);if(o)return{mode:"out",text:WORD.out+(o.town?" · "+o.town:""),chip:"out"};
     if(A.length)return{mode:"idle",text:A.length+" need"+(A.length>1?"":"s")+" your OK",chip:"OK?",flag:1};
@@ -340,7 +349,7 @@ function frame(){const t=performance.now()/1000-tS,dt=Math.min(.1,t-lastT);lastT
 let tab="today",touched=0;const TABS=[["today","Today"],["week","Week"],["month","Month"]];
 function renderTabs(){const up=DATA.updated?etWall(new Date(DATA.updated).getTime()):null;
   $("tabs").innerHTML=TABS.map(t=>`<button class="tab${t[0]===tab?" on":""}" data-t="${t[0]}">${t[1]}</button>`).join("");
-  $("upd").textContent=up&&!isNaN(up)?WORD.synced+" "+DAYS[up.getDay()]+" "+t12(up):(WORD.nosync||"")}
+  $("upd").textContent=(isClosed(now())?(CFG.closedText||"Closed today")+" · ":"")+(up&&!isNaN(up)?WORD.synced+" "+DAYS[up.getDay()]+" "+t12(up):(WORD.nosync||""))}
 function jobStatus(j,n){if(n>=jobEnd(j))return["done","Done"];if(n>=jobStart(j))return["now",WORD.now];if(n>=new Date(jobStart(j)-30*60000))return["drv","On the way"];return["","Upcoming"]}
 function viewToday(n){if(aggMode())return viewTodayAgg(n);const today=jobsOn(key(n));
   if(!today.length){const k=key(n),up=(DATA.jobs||[]).filter(j=>j.d>k).sort((a,b)=>(a.d+a.s<b.d+b.s?-1:1)).slice(0,3);
@@ -368,20 +377,21 @@ function renderView(){const n=now();$("view").innerHTML={today:viewToday,week:vi
 function renderNums(n){
   const mon=mondayOf(n.getDay()===0?addDays(n,1):n),wj=weekJobs(mon),wd=wj.filter(j=>jobEnd(j)<=n);
   const mk=key(n).slice(0,7),mj=(DATA.jobs||[]).filter(j=>j.d.slice(0,7)===mk),md=mj.filter(j=>jobEnd(j)<=n);
-  const g=DATA.google||{},rev=+g.reviews||0,goal=+g.goal||100,pct=(a,b)=>b?Math.min(100,Math.round(a/b*100)):0;
-  if(CFG.numsEmpty&&!DATA.jobs.length&&!DATA.agg){$("nums").innerHTML=`<div class="n g"><b>—</b><span>${esc(CFG.numsEmpty)}</span></div>`;return}
+  const g=DATA.google||CFG.google||{},rev=+g.reviews||0,goal=+g.goal||100,pct=(a,b)=>b?Math.min(100,Math.round(a/b*100)):0;
+  const revTile=()=>CFG.showReviews&&rev?`<div class="n g"><b>${rev} <small>of ${goal} ★${(+g.stars||5).toFixed(1)}</small></b><span>Google reviews</span><i class="eb gold"><i style="width:${pct(rev,goal)}%"></i></i></div>`:"";
+  if(CFG.numsEmpty&&!DATA.jobs.length&&!DATA.agg){$("nums").innerHTML=`<div class="n"><b>—</b><span>${esc(CFG.numsEmpty)}</span></div>`+revTile();return}
   if(aggMode()){const A=DATA.agg,w=A.week||{},m=A.month||{},wds=(w.days||[]),made=wds.filter(x=>x.status==="done").reduce((s,x)=>s+(+x.amount||0),0),
       tot=+w.bookedTotal||wds.reduce((s,x)=>s+(+x.amount||0),0),paid=Math.max(0,(+m.booked||0)-(+m.outstanding||0));
-    $("nums").innerHTML=`<div class="n"><b>${money(made)} <small>of ${money(tot)}</small></b><span>this week · ${+w.done||0}/${+w.booked||0} ${WORD.plural}</span><i class="eb"><i style="width:${pct(made,tot)}%"></i></i></div>`+
-     `<div class="n"><b>${money(paid)} <small>of ${money(+m.booked||0)}</small></b><span>${MONTHS[n.getMonth()]} paid</span><i class="eb"><i style="width:${pct(paid,+m.booked||0)}%"></i></i></div>`+
+    $("nums").innerHTML=`<div class="n"><b>${money(made)} <small>of ${money(tot)}</small></b><span>this week · ${+w.done||0}/${+w.booked||0} ${WORD.plural}${A.quotesWaiting!=null?" · "+(+A.quotesWaiting)+" quote"+(+A.quotesWaiting===1?"":"s")+" waiting":""}</span><i class="eb"><i style="width:${pct(made,tot)}%"></i></i></div>`+
+     `<div class="n"><b>${money(paid)} <small>of ${money(+m.booked||0)}</small></b><span>${MONTHS[n.getMonth()]} paid · ${money(+m.outstanding||0)} outstanding</span><i class="eb"><i style="width:${pct(paid,+m.booked||0)}%"></i></i></div>`+
      (CFG.showReviews&&rev?`<div class="n g"><b>${rev} <small>of ${goal} ★${(+g.stars||5).toFixed(1)}</small></b><span>Google reviews</span><i class="eb gold"><i style="width:${pct(rev,goal)}%"></i></i></div>`:"");return}
   $("nums").innerHTML=
    `<div class="n"><b>${money(sum(wd))} <small>of ${money(sum(wj))}</small></b><span>this week · ${wd.length}/${wj.length} ${WORD.plural}</span><i class="eb"><i style="width:${pct(sum(wd),sum(wj))}%"></i></i></div>`+
    `<div class="n"><b>${money(sum(md))} <small>of ${money(sum(mj))}</small></b><span>${MONTHS[n.getMonth()]} so far</span><i class="eb"><i style="width:${pct(sum(md),sum(mj))}%"></i></i></div>`+
    (CFG.showReviews&&rev?`<div class="n g"><b>${rev} <small>of ${goal} ★${(+g.stars||5).toFixed(1)}</small></b><span>Google reviews</span><i class="eb gold"><i style="width:${pct(rev,goal)}%"></i></i></div>`:"")}
-function renderNext(n){const rows=[{name:"Ava",job:CFG.avaJob||"Answers missed calls",bot:"ava",ava:1}].concat(RUNS.filter(r=>!r.hide));
+function renderNext(n){const P=CFG.prefix||"";const rows=[{name:"Ava",job:CFG.avaJob||"Answers missed calls",bot:"ava",ava:1,lbl:"24/7",st:"live"}].concat((CFG.staticRows||[]).map(s=>Object.assign({ava:1},s)),RUNS.filter(r=>!r.hide));
   let soon=null;rows.forEach(r=>{if(r.ava||r.act(n))return;const d=r.next(n);if(d&&(!soon||d<soon.d))soon={r:r,d:d}});
-  $("next").innerHTML=rows.map(r=>{const c=CASTBY[r.bot],d=r.ava?null:r.next(n),act=r.ava||r.act(n);return`<div class="nx${act?" live":""}${soon&&soon.r===r?" soon":""}" style="--c:${c.col}"><i></i><b>${esc(r.name)}</b><span class="jb">${esc(r.job)}</span><span class="wh">${r.ava?"24/7":esc(when(d,n))}</span><span class="cd">${r.ava?"live":act?"running":esc(cd(d,n))}</span></div>`}).join("")}
+  $("next").innerHTML=rows.map(r=>{const c=CASTBY[r.bot],d=r.ava?null:r.next(n),act=(r.ava&&r.st==="live")||(!r.ava&&r.act(n));return`<div class="nx${act?" live":""}${soon&&soon.r===r?" soon":""}" style="--c:${c.col}"><i></i><b>${esc((r.bot==="ava"?"":P)+r.name)}</b><span class="jb">${esc(r.job)}</span><span class="wh">${r.ava?esc(r.lbl||""):r.paused?"Paused":esc(when(d,n))}</span><span class="cd">${r.ava?esc(r.st||"live"):r.paused?esc(r.pausedShort||"paused"):act?"running":esc(cd(d,n))}</span></div>`}).join("")}
 function renderToasts(){const A=alerts().slice(0,2);
   $("toasts").innerHTML=A.length?A.map(a=>`<div class="toast${a.kind==="post"?" post":""}"><span class="ic">${a.kind==="post"?"POST":a.kind==="lead"?"LEAD":a.kind==="review"?"REVIEW":"NOTE"}</span><div class="tx"><b>${esc(a.title)}</b><span>${esc(a.detail||"")}</span></div><button data-ok="${esc(a.id)}">OK</button></div>`).join(""):`<div class="calm"><b>All clear.</b> Nothing needs your OK.</div>`}
 function renderClock(n){$("time").textContent=(n.getHours()%12||12)+":"+pad(n.getMinutes());$("date").innerHTML=esc(LDAYS[n.getDay()])+"<small>"+esc(MONTHS[n.getMonth()]+" "+n.getDate())+"</small>"}
@@ -422,17 +432,10 @@ document.addEventListener("submit",e=>{if(e.target.id!=="lockForm")return;e.prev
 /* ---------- keep the TV awake: a tiny muted looping video (webOS skips its clock screensaver during video playback) + wake lock ---------- */
 let WL=null;
 function keepAwake(){try{if(navigator.wakeLock&&!WL)navigator.wakeLock.request("screen").then(l=>{WL=l;l.addEventListener("release",()=>{WL=null})}).catch(()=>{})}catch(e){}
-  const v=$("ka");if(v){v.muted=true;if(v.paused||v.ended){const p=v.play();if(p&&p.catch)p.catch(()=>{v.muted=true;v.play().catch(()=>{})})}}}
+  const v=$("ka");if(v){v.muted=!SOUND_ON;v.volume=0.35;if(v.paused||v.ended){const p=v.play();if(p&&p.catch)p.catch(()=>{v.muted=true;v.play().catch(()=>{})})}}}
 /* rain sound: TVs block sound until a remote press, so it turns on at the first press. ?sound=0 keeps it silent */
 let SOUND_ON=false;const SOUND_OK=!/[?&]sound=0/.test(location.search);
-function soundOn(){if(!SOUND_OK||SOUND_ON)return;SOUND_ON=true;keepAwake();try{if(YTP&&YTP.unMute){YTP.unMute();YTP.setVolume(40);YTP.playVideo()}}catch(e){}}
-/* background music: YouTube's own embed player (small, visible, top right). Starts muted; first remote press turns sound on */
-const MUSIC=["hS41EWTXtkE","-KbRPg89YDM","PPfmtgRuJhM","-Djq3QihTyA"];let YTP=null;
-window.onYouTubeIframeAPIReady=function(){try{YTP=new YT.Player("music",{videoId:MUSIC[0],
-  playerVars:{autoplay:1,mute:1,loop:1,playlist:MUSIC.join(","),controls:0,rel:0,playsinline:1,modestbranding:1,iv_load_policy:3},
-  events:{onReady:e=>{e.target.mute();e.target.playVideo();if(SOUND_ON){e.target.unMute();e.target.setVolume(40)}},
-          onStateChange:e=>{if(e.data===0)e.target.playVideo()}}})}catch(e){}};
-if(SOUND_OK){const sc=document.createElement("script");sc.src="https://www.youtube.com/iframe_api";document.head.appendChild(sc)}else{const b=document.getElementById("musicBox");if(b)b.remove()}
+function soundOn(){if(!SOUND_OK||SOUND_ON)return;SOUND_ON=true;keepAwake()}
 ["click","keydown"].forEach(ev=>document.addEventListener(ev,soundOn));
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)keepAwake()});
 ["click","keydown"].forEach(ev=>document.addEventListener(ev,keepAwake));
