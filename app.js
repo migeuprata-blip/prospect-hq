@@ -422,7 +422,11 @@ document.addEventListener("submit",e=>{if(e.target.id!=="lockForm")return;e.prev
 /* ---------- keep the TV awake: a tiny muted looping video (webOS skips its clock screensaver during video playback) + wake lock ---------- */
 let WL=null;
 function keepAwake(){try{if(navigator.wakeLock&&!WL)navigator.wakeLock.request("screen").then(l=>{WL=l;l.addEventListener("release",()=>{WL=null})}).catch(()=>{})}catch(e){}
-  const v=$("ka");if(v){v.muted=true;if(v.paused||v.ended){const p=v.play();if(p&&p.catch)p.catch(()=>{})}}}
+  const v=$("ka");if(v){v.muted=!SOUND_ON;v.volume=0.35;if(v.paused||v.ended){const p=v.play();if(p&&p.catch)p.catch(()=>{v.muted=true;v.play().catch(()=>{})})}}}
+/* rain sound: TVs block sound until a remote press, so it turns on at the first press. ?sound=0 keeps it silent */
+let SOUND_ON=false;const SOUND_OK=!/[?&]sound=0/.test(location.search);
+function soundOn(){if(!SOUND_OK||SOUND_ON)return;SOUND_ON=true;keepAwake()}
+["click","keydown"].forEach(ev=>document.addEventListener(ev,soundOn));
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)keepAwake()});
 ["click","keydown"].forEach(ev=>document.addEventListener(ev,keepAwake));
 /* LG webOS only skips its screensaver for full-screen video: go full screen on the first remote press */
