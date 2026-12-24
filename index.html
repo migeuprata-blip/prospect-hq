@@ -24,7 +24,7 @@ button{font:inherit;color:inherit}
 .clock b{font-family:Outfit,system-ui,sans-serif;font-weight:800;font-size:clamp(40px,4.2vw,120px);line-height:1;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 .clock span{font-size:1.35em;font-weight:700;line-height:1.1}
 .clock small{display:block;color:#d6c3a0;font-weight:500;font-size:.7em}
-#upd{color:#d6c3a0;font-size:.9em;text-align:right}.rt{display:flex;flex-direction:column;align-items:flex-end;gap:.4vh}#ka{position:fixed;left:0;bottom:0;width:2px;height:2px;background:#2e2216;pointer-events:none;z-index:1}
+#upd{color:#d6c3a0;font-size:.9em;text-align:right}.rt{display:flex;flex-direction:column;align-items:flex-end;gap:.4vh}#ka{position:fixed;left:0;top:0;width:100vw;height:100vh;object-fit:cover;background:#2e2216;pointer-events:none;z-index:-1}html{background:var(--bg)}body{background:transparent}
 #toasts{justify-self:center;width:100%;max-width:900px}
 .calm{text-align:center;color:#d6c3a0;font-size:1.05em}.calm b{color:#8fd37a}
 .toast{display:flex;gap:.8em;align-items:center;background:#fff7f2;color:#2a1610;border-radius:10px;padding:.7vh 1vw;border-left:10px solid var(--warn);margin-bottom:.5vh;animation:pop .5s ease-out}
@@ -129,8 +129,8 @@ button{font:inherit;color:inherit}
 <section class="card p-nx"><h3>Bots: next up</h3><div id="next"></div></section>
 </div>
 <div id="lock" hidden><form id="lockForm"><h1 id="lockTitle">Prospect HQ</h1><p>Enter the display password. The TV remembers it after this.</p><input id="lockIn" type="password" autocomplete="current-password" aria-label="Password"><button type="submit">Unlock</button><span id="lockMsg"></span></form></div>
-<video id="ka" src="keepalive.mp4" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video>
-<script src="config.js?v=16"></script>
-<script src="app.js?v=16"></script>
+<video id="ka" src="keepalive.mp4?v=2" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video>
+<script src="config.js?v=17"></script>
+<script src="app.js?v=17"></script>
 </body>
 </html>

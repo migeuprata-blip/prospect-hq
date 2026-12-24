@@ -425,6 +425,9 @@ function keepAwake(){try{if(navigator.wakeLock&&!WL)navigator.wakeLock.request("
   const v=$("ka");if(v){v.muted=true;if(v.paused||v.ended){const p=v.play();if(p&&p.catch)p.catch(()=>{})}}}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)keepAwake()});
 ["click","keydown"].forEach(ev=>document.addEventListener(ev,keepAwake));
+/* LG webOS only skips its screensaver for full-screen video: go full screen on the first remote press */
+function goFull(){try{const d=document.documentElement;if(!document.fullscreenElement&&d.requestFullscreen)d.requestFullscreen().catch(()=>{})}catch(e){}}
+["click","keydown"].forEach(ev=>document.addEventListener(ev,goFull));
 
 /* ---------- start ---------- */
 if(CFG.theme)Object.keys(CFG.theme).forEach(k=>document.documentElement.style.setProperty(k,CFG.theme[k]));document.title=CFG.brand;$("lockTitle").textContent=CFG.brand;$("office").setAttribute("aria-label","Bot office: every "+CFG.brand.replace(" HQ","")+" bot at its desk and what it is doing");

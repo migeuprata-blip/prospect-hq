@@ -9,7 +9,7 @@ window.HQ=function(h){
     store:"pcs",
     car:"W64",
     showReviews:true,
-    avaJob:"Press 1 · cleaning calls",
+    avaJob:"Press 2 · cleaning calls",
     avaText:"Answering cleaning calls 24/7",
     words:{one:"cleaning",plural:"cleanings",now:"Cleaning now",out:"Out cleaning",noneToday:"No cleanings today. W64 stays parked.",noneDay:"No cleanings",synced:"ZenMaid synced"},
     alertKind:{b1:"lead",b2:"post",b6:"review"},
